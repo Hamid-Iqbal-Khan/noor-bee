@@ -29,6 +29,8 @@ class EnglishScreensTest {
 
   private fun launch(stage: Int) {
     EnglishAudio.enabled = false   // every tap reaches the voice callback below
+    org.robolectric.Shadows.shadowOf(androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().packageManager)
+      .setSystemFeature(android.content.pm.PackageManager.FEATURE_MICROPHONE, true)
     rule.setContent {
       MyApplicationTheme {
         EnglishScreen(profileId = 91, onBackPressed = {}, onSpeak = { spoken += it }, onEarnRewards = { _, _, _ -> rewards++ }, startStage = stage)
