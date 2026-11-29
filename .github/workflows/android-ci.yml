@@ -100,15 +100,17 @@ jobs:
         run: |
           if [ -z "$UPLOAD_KEYSTORE_BASE64" ]; then echo "No upload key secret: skipping the Play bundle"; exit 0; fi
           echo "$UPLOAD_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
-          KEYSTORE_PATH="$RUNNER_TEMP/upload.jks" ./gradlew :app:bundleRelease --no-daemon -q 2>&1 | tail -20
+          set +e
+          KEYSTORE_PATH="$RUNNER_TEMP/upload.jks" gradle :app:bundleRelease 2>&1 | tee bundle.log | grep -E "BUILD|FAILED|What went wrong|Keystore|keystore|password|alias|^e: " | head -30
           rm -f "$RUNNER_TEMP/upload.jks"
+          set -e
           mkdir -p out && cp app/build/outputs/bundle/release/app-release.aab "out/Norby-${{ steps.meta.outputs.version }}-play.aab"
       - name: Collect outputs
         if: always()
         run: |
           mkdir -p out
           cp app/build/outputs/apk/debug/app-debug.apk "out/Norby-${{ steps.meta.outputs.version }}.apk" || true
-          zip -qr out/reports.zip build.log test.log lint.log audio-report.txt voa-report.txt VoaData.generated.kt app/build/reports app/build/test-results app/src/test/screenshots app/build/outputs/roborazzi app/build/outputs/roborazzi 2>/dev/null || true
+          zip -qr out/reports.zip build.log test.log lint.log bundle.log audio-report.txt voa-report.txt VoaData.generated.kt app/build/reports app/build/test-results app/src/test/screenshots app/build/outputs/roborazzi app/build/outputs/roborazzi 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: build-out, path: out }
