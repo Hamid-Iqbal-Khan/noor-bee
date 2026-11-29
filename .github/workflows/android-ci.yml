@@ -91,6 +91,18 @@ jobs:
       - name: Lint
         if: always()
         run: gradle :app:lintDebug --continue 2>&1 | tee lint.log || true
+      - name: Signed release bundle for Google Play (only when the upload key is set as a secret)
+        env:
+          UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          if [ -z "$UPLOAD_KEYSTORE_BASE64" ]; then echo "No upload key secret: skipping the Play bundle"; exit 0; fi
+          echo "$UPLOAD_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          KEYSTORE_PATH="$RUNNER_TEMP/upload.jks" ./gradlew :app:bundleRelease --no-daemon -q 2>&1 | tail -20
+          rm -f "$RUNNER_TEMP/upload.jks"
+          mkdir -p out && cp app/build/outputs/bundle/release/app-release.aab "out/Norby-${{ steps.meta.outputs.version }}-play.aab"
       - name: Collect outputs
         if: always()
         run: |
