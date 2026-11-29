@@ -5,6 +5,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- English "listen and repeat" and grown-up letter sounds: recorded on the phone, never uploaded -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- recording is optional: devices without a microphone still install and update the app -->
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
     <application
         android:allowBackup="true"

@@ -639,6 +639,8 @@ private fun rememberMic(): Pair<Boolean, () -> Unit> {
 /** ● Record / ■ Stop and ▶ play back, for the child's voice or a grown-up's letter sound. */
 @Composable
 private fun RecordButtons(tag: String, hasRecording: () -> Boolean, start: () -> Boolean, play: () -> Unit, onSaved: () -> Unit = {}) {
+    // devices without a microphone (some tablets and TVs) simply don't offer recording
+    if (!LocalContext.current.packageManager.hasSystemFeature(PackageManager.FEATURE_MICROPHONE)) return
     val (granted, ask) = rememberMic()
     var recording by remember { mutableStateOf(false) }
     var saved by remember(tag) { mutableStateOf(hasRecording()) }
