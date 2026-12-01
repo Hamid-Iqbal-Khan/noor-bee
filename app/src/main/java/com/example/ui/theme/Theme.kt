@@ -1,7 +1,6 @@
 package com.example.ui.theme
 
 import android.os.Build
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -40,7 +39,10 @@ private val LightColorScheme =
 
 @Composable
 fun MyApplicationTheme(
-  darkTheme: Boolean = isSystemInDarkTheme(),
+  // The whole app is designed for light colours (dark text, coloured letters on light cards).
+  // Following the phone's dark mode turned dialogs and cards dark grey and hid the letters,
+  // so the app always uses its light scheme, whatever the system setting.
+  darkTheme: Boolean = false,
   // Set default to false to protect our bespoke Clean Minimalism visual theme
   dynamicColor: Boolean = false,
   content: @Composable () -> Unit,

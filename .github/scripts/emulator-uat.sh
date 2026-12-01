@@ -6,6 +6,8 @@ APK=$(ls out/*.apk | head -1); echo "APK=$APK" | tee emu/install.txt
 PKG=com.aistudio.noorbee.newwhiteboard.test
 adb install -r "$APK" >> emu/install.txt 2>&1
 adb shell pm list packages | grep -q "$PKG" && echo "INSTALLED OK" >> emu/install.txt
+# Run the whole walkthrough with the phone in dark mode: every screen must stay readable.
+adb shell cmd uimode night yes >> emu/install.txt 2>&1 || true
 adb logcat -c
 # Cold start time
 adb shell am start -W -n "$PKG/com.example.MainActivity" > emu/start.txt 2>&1
