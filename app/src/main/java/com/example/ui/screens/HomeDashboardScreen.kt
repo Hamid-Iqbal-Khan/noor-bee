@@ -134,6 +134,7 @@ fun HomeDashboardScreen(
     val todayLessons = remember(profile.id, studyRefresh) { studyLog.day() }
     var showProfileManager by remember { mutableStateOf(false) }
     var showTutorialDialog by remember { mutableStateOf(false) }
+    var showShareApps by remember { mutableStateOf(false) }
     var pinValue by remember { mutableStateOf("") }
     var pinError by remember { mutableStateOf(false) }
 
@@ -251,6 +252,12 @@ fun HomeDashboardScreen(
                     }
                 },
                 actions = {
+                    TextButton(
+                        onClick = { showShareApps = true },
+                        modifier = Modifier.testTag("share_apps_button")
+                    ) {
+                        Text(text = "📤 Share", fontWeight = FontWeight.Bold, color = DeepNavy)
+                    }
                     TextButton(
                         onClick = { showTutorialDialog = true },
                         modifier = Modifier.testTag("app_tutorial_button")
@@ -957,6 +964,10 @@ fun HomeDashboardScreen(
                 StudyReportDialog(studyLog, urduUi, onDismiss = { showTodayReport = false })
             }
 
+            if (showShareApps) {
+                com.example.share.ShareAppsDialog(urduUi, onDismiss = { showShareApps = false })
+            }
+
             if (showProfileManager) {
                 var isEditingActive by remember { mutableStateOf(false) }
                 var editName by remember { mutableStateOf(profile.name) }
@@ -1378,6 +1389,12 @@ fun HomeDashboardScreen(
                                     shape = RoundedCornerShape(20.dp)
                                 ) {
                                     Text("+ New Sibling", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                }
+                                TextButton(
+                                    onClick = { showProfileManager = false; showShareApps = true },
+                                    modifier = Modifier.weight(1f).testTag("profile_share_button")
+                                ) {
+                                    Text("📤 Share", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                 }
                                 TextButton(
                                     onClick = { showProfileManager = false },
