@@ -87,28 +87,23 @@ fun SplashScreen(
     LaunchedEffect(Unit) { shown = true }
 
     val infinite = rememberInfiniteTransition(label = "welcome")
-    val bob by infinite.animateFloat(
-        initialValue = -6f, targetValue = 6f,
-        animationSpec = infiniteRepeatable(tween(1800, easing = EaseInOutSine), RepeatMode.Reverse), label = "bob"
-    )
-    val glow by infinite.animateFloat(
-        initialValue = 0.92f, targetValue = 1.06f,
-        animationSpec = infiniteRepeatable(tween(2200, easing = EaseInOutSine), RepeatMode.Reverse), label = "glow"
-    )
-    val drift by infinite.animateFloat(
-        initialValue = 0f, targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(14000, easing = LinearEasing), RepeatMode.Restart), label = "drift"
-    )
-    val ctaPulse by infinite.animateFloat(
-        initialValue = 1f, targetValue = 1.035f,
-        animationSpec = infiniteRepeatable(tween(900, easing = EaseInOutSine), RepeatMode.Reverse), label = "cta"
-    )
-    val logoScale by animateFloatAsState(
-        targetValue = if (shown) 1f else 0.5f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
-        label = "logoIn"
-    )
+    val bob by infinite.animateFloat(-6f, 6f,
+        infiniteRepeatable(tween(1800, easing = EaseInOutSine), RepeatMode.Reverse), label = "bob")
+    val glow by infinite.animateFloat(0.92f, 1.06f,
+        infiniteRepeatable(tween(2200, easing = EaseInOutSine), RepeatMode.Reverse), label = "glow")
+    val drift by infinite.animateFloat(0f, 1f,
+        infiniteRepeatable(tween(14000, easing = LinearEasing), RepeatMode.Restart), label = "drift")
+    val ctaPulse by infinite.animateFloat(1f, 1.035f,
+        infiniteRepeatable(tween(900, easing = EaseInOutSine), RepeatMode.Reverse), label = "cta")
+    val logoIn by animateFloatAsState(if (shown) 1f else 0.5f,
+        spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow), label = "logoIn")
 
+    // The welcome page must always fit on one screen, on any phone, tablet or desktop window,
+    // and with any system font size. Text follows the screen size (s), not the font setting.
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, fontScale = 1f)
+    ) {
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
@@ -117,166 +112,144 @@ fun SplashScreen(
     ) {
         val w = maxWidth
         val h = maxHeight
-        // Background: soft honeycomb corners + drifting letters
-        Canvas(Modifier.fillMaxSize()) {
-            val r = 26.dp.toPx()
-            val hexW = r * 1.732f
-            fun hex(cx: Float, cy: Float) {
-                val path = androidx.compose.ui.graphics.Path()
-                for (i in 0..5) {
-                    val a = Math.toRadians((60.0 * i) - 30.0)
-                    val x = cx + r * Math.cos(a).toFloat(); val y = cy + r * Math.sin(a).toFloat()
-                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-                }
-                path.close()
-                drawPath(path, Honey.copy(alpha = 0.16f), style = Stroke(width = 2.dp.toPx()))
-            }
-            for (row in 0..2) for (col in 0..(2 - row)) {
-                val off = if (row % 2 == 1) hexW / 2 else 0f
-                hex(size.width - hexW * col - off - hexW / 3, r * 1.5f * row + r)          // top-right
-                hex(hexW * col + off + hexW / 3, size.height - r * 1.5f * row - r * 2.4f)  // bottom-left
-            }
-        }
-        floatingLetters.forEachIndexed { i, (ch, x) ->
-            val phase = (drift + i * 0.1f) % 1f
-            Text(
-                text = ch,
-                fontSize = (22 + (i % 3) * 8).sp,
-                fontWeight = FontWeight.Bold,
-                color = (if (ch[0].code < 128) Color(0xFF1565C0) else Color(0xFF2E7D32)).copy(alpha = 0.10f + 0.06f * (i % 2)),
-                modifier = Modifier.offset(x = w * x - 12.dp, y = h * (1f - phase) - 20.dp)
-            )
-        }
+        val wide = w > h && w >= 560.dp
+        // scale relative to a typical phone (400 x 800 dp); two panes on wide screens
+        val s = if (wide) minOf(h / 520.dp, w / 900.dp).coerceIn(0.7f, 1.4f)
+                else minOf(h / 800.dp, w / 400.dp).coerceIn(0.6f, 1.45f)
+        fun t(x: Float) = (x * s).sp
+        fun d(x: Float) = (x * s).dp
+        val compact = s < 0.82f
 
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 14.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+        WelcomeBackground(drift, w, h)
+
+        @Composable
+        fun Greeting() = Text(greetingForNow(), color = Cocoa, fontWeight = FontWeight.SemiBold, fontSize = t(15f),
+            textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.testTag("welcome_greeting"))
+
+        @Composable
+        fun DuaCard() = Card(
+            shape = RoundedCornerShape(d(20f)),
+            colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.82f)),
+            border = BorderStroke(1.5.dp, Honey.copy(alpha = 0.55f)),
+            modifier = Modifier.fillMaxWidth().testTag("welcome_dua_card")
         ) {
-            Text(
-                text = greetingForNow(),
-                color = Cocoa, fontWeight = FontWeight.SemiBold, fontSize = 15.sp,
-                modifier = Modifier.testTag("welcome_greeting")
-            )
-            Spacer(Modifier.height(10.dp))
-
-            // Dua card: the words, their meaning, and where they come from
-            Card(
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.82f)),
-                border = BorderStroke(1.5.dp, Honey.copy(alpha = 0.55f)),
-                modifier = Modifier.fillMaxWidth().testTag("welcome_dua_card")
-            ) {
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("رَبِّ زِدْنِي عِلْمًا", fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Bronze, textAlign = TextAlign.Center)
-                    Text("“My Lord, increase me in knowledge.”", fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-                        color = Cocoa, textAlign = TextAlign.Center)
-                    Text("اے میرے رب! میرے علم میں اضافہ فرما", fontSize = 15.sp, color = Cocoa, textAlign = TextAlign.Center)
-                    Text("Surah Ta-Ha 20:114", fontSize = 11.sp, color = Cocoa.copy(alpha = 0.7f))
-                }
+            Column(Modifier.fillMaxWidth().padding(horizontal = d(14f), vertical = d(9f)), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("رَبِّ زِدْنِي عِلْمًا", fontSize = t(30f), lineHeight = t(42f), fontWeight = FontWeight.Bold, color = Bronze, textAlign = TextAlign.Center)
+                Text("“My Lord, increase me in knowledge.”", fontSize = t(14f), fontWeight = FontWeight.SemiBold, color = Cocoa, textAlign = TextAlign.Center, maxLines = 1)
+                Text("اے میرے رب! میرے علم میں اضافہ فرما", fontSize = t(14f), color = Cocoa, textAlign = TextAlign.Center, maxLines = 1)
+                Text("Surah Ta-Ha 20:114", fontSize = t(10.5f), color = Cocoa.copy(alpha = 0.7f))
             }
+        }
 
-            Spacer(Modifier.height(14.dp))
-
-            // Hero: the Noor Bee logo in a glowing halo, gently floating
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.offset(y = bob.dp)) {
+        /** The logo takes whatever space is left, so the page never needs scrolling. */
+        @Composable
+        fun Logo(modifier: Modifier) = BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+            val size = minOf(maxWidth * 0.7f, maxHeight * 0.86f, 360.dp)
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.offset(y = (bob * s).dp)) {
+                Box(Modifier.size(size * 1.16f).scale(glow).clip(CircleShape)
+                    .background(Brush.radialGradient(listOf(Color(0xFFFFF59D).copy(alpha = 0.9f), Color.Transparent))))
                 Box(
-                    Modifier.size(236.dp).scale(glow).clip(CircleShape)
-                        .background(Brush.radialGradient(listOf(Color(0xFFFFF59D).copy(alpha = 0.9f), Color.Transparent)))
-                )
-                Box(
-                    Modifier.size(200.dp).scale(logoScale).shadow(10.dp, CircleShape).clip(CircleShape)
+                    Modifier.size(size).scale(logoIn).shadow(10.dp, CircleShape).clip(CircleShape)
                         .background(Color.White).testTag("app_logo_hero"),
                     contentAlignment = Alignment.Center
                 ) {
-                    Image(
-                        painter = painterResource(id = com.example.R.drawable.noor_bee_logo),
-                        contentDescription = "Noor Bee",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize().clip(CircleShape)
-                    )
+                    Image(painterResource(com.example.R.drawable.noor_bee_logo), contentDescription = "Noor Bee",
+                        contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().clip(CircleShape))
                 }
                 AnimatedNoorBeeMascot(
-                    modifier = Modifier.size(56.dp).align(Alignment.TopEnd).offset(x = 10.dp, y = (-6).dp)
-                        .testTag("floating_dynamic_bee"),
+                    modifier = Modifier.size(size * 0.28f).align(Alignment.TopEnd)
+                        .offset(x = size * 0.06f, y = -size * 0.03f).testTag("floating_dynamic_bee"),
                     isCelebrating = false
                 )
             }
+        }
 
-            Spacer(Modifier.height(14.dp))
-            Text(
-                "Learn English & Arabic — Playfully!",
-                style = MaterialTheme.typography.titleLarge.copy(color = Bronze, fontWeight = FontWeight.ExtraBold),
-                textAlign = TextAlign.Center
-            )
-            Text(
-                "Qaida, Quran, duas and English — all in one place",
-                fontSize = 13.sp, color = Cocoa, textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 2.dp)
-            )
-            Spacer(Modifier.height(12.dp))
+        @Composable
+        fun Tagline() = Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("Learn English & Arabic — Playfully!", fontSize = t(21f), lineHeight = t(26f), color = Bronze,
+                fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center, maxLines = 2)
+            Text("Qaida, Quran, duas and English — all in one place", fontSize = t(13f), color = Cocoa,
+                textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.padding(top = d(2f)))
+        }
 
-            // What's inside: six cards that pop in one after another
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("welcome_features")) {
-                features.chunked(2).forEachIndexed { row, pair ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        pair.forEachIndexed { col, f ->
-                            var visible by remember { mutableStateOf(false) }
-                            LaunchedEffect(Unit) { delay(150L + (row * 2 + col) * 110L); visible = true }
-                            val a by animateFloatAsState(if (visible) 1f else 0f, tween(350), label = "feat")
-                            Card(
-                                shape = RoundedCornerShape(16.dp),
-                                colors = CardDefaults.cardColors(containerColor = f.tint),
-                                border = BorderStroke(1.dp, Color.White),
-                                modifier = Modifier.weight(1f).scale(0.85f + 0.15f * a).graphicsLayerAlpha(a)
-                            ) {
-                                Row(Modifier.padding(horizontal = 10.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(f.emoji, fontSize = 22.sp)
-                                    Spacer(Modifier.width(8.dp))
-                                    Column {
-                                        Text(f.title, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Bronze, maxLines = 1)
-                                        Text(f.sub, fontSize = 10.5.sp, color = Cocoa, maxLines = 2, lineHeight = 13.sp)
-                                    }
+        @Composable
+        fun Features(columns: Int) = Column(verticalArrangement = Arrangement.spacedBy(d(7f)), modifier = Modifier.testTag("welcome_features")) {
+            features.chunked(columns).forEachIndexed { row, items ->
+                Row(horizontalArrangement = Arrangement.spacedBy(d(7f)), modifier = Modifier.height(IntrinsicSize.Min)) {
+                    items.forEachIndexed { col, f ->
+                        var visible by remember { mutableStateOf(false) }
+                        LaunchedEffect(Unit) { delay(150L + (row * columns + col) * 110L); visible = true }
+                        val a by animateFloatAsState(if (visible) 1f else 0f, tween(350), label = "feat")
+                        Card(
+                            shape = RoundedCornerShape(d(14f)),
+                            colors = CardDefaults.cardColors(containerColor = f.tint),
+                            border = BorderStroke(1.dp, Color.White),
+                            modifier = Modifier.weight(1f).fillMaxHeight().scale(0.85f + 0.15f * a).graphicsLayerAlpha(a)
+                        ) {
+                            Row(Modifier.fillMaxHeight().padding(horizontal = d(9f), vertical = d(7f)), verticalAlignment = Alignment.CenterVertically) {
+                                Text(f.emoji, fontSize = t(20f))
+                                Spacer(Modifier.width(d(7f)))
+                                Column {
+                                    Text(f.title, fontWeight = FontWeight.Bold, fontSize = t(13f), color = Bronze, maxLines = 1,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                    if (!compact) Text(f.sub, fontSize = t(10.5f), lineHeight = t(13f), color = Cocoa, maxLines = 1,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                                 }
                             }
                         }
                     }
+                    repeat(columns - items.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
+        }
 
-            Spacer(Modifier.height(18.dp))
-
+        @Composable
+        fun StartAndContact() = Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
             Button(
                 onClick = onStartClick,
-                modifier = Modifier
-                    .fillMaxWidth(0.9f)
-                    .height(58.dp)
-                    .scale(ctaPulse)
-                    .shadow(8.dp, RoundedCornerShape(29.dp))
-                    .testTag("submit_button"),
+                modifier = Modifier.fillMaxWidth(0.9f).widthIn(max = 520.dp).height(d(54f).coerceAtLeast(44.dp))
+                    .scale(ctaPulse).shadow(8.dp, RoundedCornerShape(50)).testTag("submit_button"),
                 colors = ButtonDefaults.buttonColors(containerColor = Bronze, contentColor = Color.White),
-                shape = RoundedCornerShape(29.dp)
+                shape = RoundedCornerShape(50)
             ) {
                 Icon(Icons.Default.PlayArrow, contentDescription = "Start Learning", tint = Color(0xFFFFD54F))
                 Spacer(Modifier.width(8.dp))
-                Text(
-                    "Let's Play & Learn!",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, color = Color(0xFFFFD54F))
-                )
+                Text("Let's Play & Learn!", fontSize = t(18f), fontWeight = FontWeight.Bold, color = Color(0xFFFFD54F), maxLines = 1)
             }
-
-            Spacer(Modifier.height(6.dp))
             TextButton(onClick = { showDeveloperDialog = true }, modifier = Modifier.testTag("developer_hub_button")) {
-                Icon(Icons.Default.Info, contentDescription = "Developer Info", tint = Cocoa.copy(alpha = 0.8f), modifier = Modifier.size(16.dp))
+                Icon(Icons.Default.Info, contentDescription = "Developer Info", tint = Cocoa.copy(alpha = 0.8f), modifier = Modifier.size(d(15f)))
                 Spacer(Modifier.width(6.dp))
-                Text(
-                    "Developer & Business Contact",
-                    style = MaterialTheme.typography.labelLarge.copy(color = Cocoa.copy(alpha = 0.85f), fontWeight = FontWeight.SemiBold)
-                )
+                Text("Developer & Business Contact", fontSize = t(13.5f), color = Cocoa.copy(alpha = 0.85f), fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
         }
+
+        val pad = Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = d(18f), vertical = d(8f))
+        if (wide) {
+            Row(pad, horizontalArrangement = Arrangement.spacedBy(d(22f)), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Greeting(); Spacer(Modifier.height(d(8f)))
+                    DuaCard()
+                    Logo(Modifier.weight(1f).fillMaxWidth())
+                }
+                Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.SpaceEvenly) {
+                    Tagline()
+                    Features(columns = 2)
+                    StartAndContact()
+                }
+            }
+        } else {
+            Column(pad, horizontalAlignment = Alignment.CenterHorizontally) {
+                Greeting(); Spacer(Modifier.height(d(8f)))
+                DuaCard()
+                Logo(Modifier.weight(1f).fillMaxWidth().padding(vertical = d(6f)))
+                Tagline(); Spacer(Modifier.height(d(10f)))
+                Features(columns = if (w >= 600.dp) 3 else 2)
+                Spacer(Modifier.height(d(12f)))
+                StartAndContact()
+            }
+        }
+    }
     }
 
     if (showDeveloperDialog) {
@@ -383,3 +356,37 @@ fun NoorBeeMascot(modifier: Modifier = Modifier, rotationDegrees: Float = 0f) {
 
 private fun Modifier.graphicsLayerAlpha(a: Float): Modifier =
     this.then(Modifier.graphicsLayer { alpha = a })
+
+
+@Composable
+private fun WelcomeBackground(drift: Float, w: androidx.compose.ui.unit.Dp, h: androidx.compose.ui.unit.Dp) {
+    Canvas(Modifier.fillMaxSize()) {
+        val r = 26.dp.toPx()
+        val hexW = r * 1.732f
+        fun hex(cx: Float, cy: Float) {
+            val path = androidx.compose.ui.graphics.Path()
+            for (i in 0..5) {
+                val a = Math.toRadians((60.0 * i) - 30.0)
+                val x = cx + r * Math.cos(a).toFloat(); val y = cy + r * Math.sin(a).toFloat()
+                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            }
+            path.close()
+            drawPath(path, Honey.copy(alpha = 0.16f), style = Stroke(width = 2.dp.toPx()))
+        }
+        for (row in 0..2) for (col in 0..(2 - row)) {
+            val off = if (row % 2 == 1) hexW / 2 else 0f
+            hex(size.width - hexW * col - off - hexW / 3, r * 1.5f * row + r)
+            hex(hexW * col + off + hexW / 3, size.height - r * 1.5f * row - r * 2.4f)
+        }
+    }
+    floatingLetters.forEachIndexed { i, (ch, x) ->
+        val phase = (drift + i * 0.1f) % 1f
+        Text(
+            text = ch,
+            fontSize = (22 + (i % 3) * 8).sp,
+            fontWeight = FontWeight.Bold,
+            color = (if (ch[0].code < 128) Color(0xFF1565C0) else Color(0xFF2E7D32)).copy(alpha = 0.10f + 0.06f * (i % 2)),
+            modifier = Modifier.offset(x = w * x - 12.dp, y = h * (1f - phase) - 20.dp)
+        )
+    }
+}
