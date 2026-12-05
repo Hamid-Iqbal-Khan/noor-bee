@@ -1,5 +1,7 @@
 package com.example.arabic
 
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
@@ -26,6 +28,7 @@ class ArabicWordsTest {
 
   @get:Rule val rule = createComposeRule()
   private val spoken = mutableListOf<String>()
+  private val spokenEn = mutableListOf<String>()
 
   // ---- content ---------------------------------------------------------------------------------------
   @Test fun everyWord_isComplete_vowelled_andNotRepeated() {
@@ -57,7 +60,7 @@ class ArabicWordsTest {
 
   // ---- screens -------------------------------------------------------------------------------------
   private fun launch(urdu: Boolean, level: Int = 1) {
-    rule.setContent { MyApplicationTheme { ArabicWordsScreen(55, urdu, {}, { spoken += it }, { _, _, _ -> }, level) } }
+    rule.setContent { MyApplicationTheme { ArabicWordsScreen(55, urdu, {}, { spoken += it }, { _, _, _ -> }, level, onSpeakEnglish = { spokenEn += it }) } }
     rule.waitForIdle()
   }
   private fun shot(name: String) = rule.onRoot().captureRoboImage(filePath = "build/outputs/roborazzi/arabic/$name.png")
@@ -67,12 +70,22 @@ class ArabicWordsTest {
     launch(urdu = false); shot("level1_home_en")
     open("arabic_set_a1.1")
     rule.onNodeWithTag("arabic_card_arabic", useUnmergedTree = true).assertTextContains("تُفَّاحَةٌ")
-    rule.onNodeWithTag("arabic_card_urdu", useUnmergedTree = true).assertTextContains("(سیب)"); shot("card_front_arabic")
+    rule.onNodeWithTag("arabic_card_urdu", useUnmergedTree = true).assertTextContains("(سیب)", substring = true); shot("card_front_arabic")
     rule.onNodeWithTag("arabic_card").performClick(); rule.waitForIdle()
     rule.onNodeWithTag("arabic_card_english", useUnmergedTree = true).assertTextContains("an apple")
-    rule.onNodeWithTag("arabic_card_urdu", useUnmergedTree = true).assertTextContains("(سیب)"); shot("card_back_english")
+    rule.onNodeWithTag("arabic_card_urdu", useUnmergedTree = true).assertTextContains("(سیب)", substring = true); shot("card_back_english")
+    // the English side speaks English; the Arabic side speaks Arabic
+    assertEquals("an apple", spokenEn.last())
     rule.onNodeWithTag("arabic_card_speak").performClick()
+    assertEquals("an apple", spokenEn.last())
+    rule.onNodeWithTag("arabic_card").performClick(); rule.waitForIdle()
     assertEquals("تُفَّاحَةٌ", spoken.last())
+    // Previous / Next
+    rule.onNodeWithTag("arabic_card_prev").assertIsNotEnabled()
+    rule.onNodeWithTag("arabic_card_next").performClick(); rule.waitForIdle()
+    rule.onNodeWithTag("arabic_card_count").assertTextContains("Card 2 of", substring = true)
+    rule.onNodeWithTag("arabic_card_prev").assertIsEnabled().performClick(); rule.waitForIdle()
+    rule.onNodeWithTag("arabic_card_count").assertTextContains("Card 1 of", substring = true)
   }
 
   private fun walk(urdu: Boolean, level: Int) {
@@ -81,7 +94,7 @@ class ArabicWordsTest {
       open("arabic_set_${s.id}")
       repeat(s.words.size) {
         rule.onNodeWithTag("arabic_card").performClick(); rule.waitForIdle()
-        rule.onNodeWithTag("arabic_card_knew").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("arabic_card_next").performClick(); rule.waitForIdle()
       }
       rule.onNodeWithTag("arabic_cards_result").assertExists()
       rule.onNodeWithTag("arabic_cards_done").performScrollTo().performClick(); rule.waitForIdle()

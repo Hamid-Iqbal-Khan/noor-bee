@@ -12,6 +12,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -143,6 +146,7 @@ fun ArabicWordsScreen(
     onSpeakArabic: (String) -> Unit,
     onEarnRewards: (Int, Int, String) -> Unit,
     startLevel: Int = 1,
+    onSpeakEnglish: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
     val progress = remember(profileId) { ArabicWordsProgress(context, profileId) }
@@ -173,10 +177,12 @@ fun ArabicWordsScreen(
                         if (score >= ArabicWordsProgress.PASS_MARK) onEarnRewards(10, 50, "Arabic words: level $level practice passed")
                         refresh++
                     }, onDone = { page = "home"; refresh++ }) }
-                    set != null -> TrackLesson(profileId, "Arabic words", set.id, "Level $level · ${set.title}") { CardsScreen(set, urdu, onSpeakArabic) {
-                        progress.markDone(set.id); onEarnRewards(5, 20, "Arabic words: ${set.title}")
-                        page = "home"; refresh++
-                    } }
+                    set != null -> TrackLesson(profileId, "Arabic words", set.id, "Level $level · ${set.title}") { CardsScreen(set, urdu, onSpeakArabic, onSpeakEnglish,
+                        onFinished = {
+                            if (!progress.isDone(set.id)) { progress.markDone(set.id); onEarnRewards(5, 20, "Arabic words: ${set.title}") }
+                            refresh++
+                        },
+                        onBackToList = { page = "home"; refresh++ }) }
                     else -> Home(progress, refresh, level, urdu, onLevel = { level = it }) { page = it }
                 }
             }
@@ -259,80 +265,122 @@ private fun Row_(tag: String, number: Int, title: String, subtitle: String, done
 }
 
 /** One card at a time. Front: Arabic (Urdu). Tap: English (Urdu). The voice reads the Arabic. */
+/** Urdu meaning in brackets, kept right-to-left as one piece so nested brackets stay in order. */
+private fun urduMeaning(u: String) = "⁧" + (if ('(' in u) u else "($u)") + "⁩"
+
 @Composable
-private fun CardsScreen(set: ArSet, urdu: Boolean, speak: (String) -> Unit, onDone: () -> Unit) {
+private fun CardsScreen(set: ArSet, urdu: Boolean, speakArabic: (String) -> Unit, speakEnglish: (String) -> Unit,
+                        onFinished: () -> Unit, onBackToList: () -> Unit) {
     val L = { en: String, ur: String -> if (urdu) ur else en }
     var index by rememberSaveable(set.id) { mutableIntStateOf(0) }
     val tracker = LocalLessonTracker.current
-    LaunchedEffect(index) { tracker?.position(index, set.words.size); if (index >= set.words.size) tracker?.done() }
-    var known by rememberSaveable(set.id) { mutableIntStateOf(0) }
+    LaunchedEffect(index) {
+        tracker?.position(index, set.words.size)
+        if (index >= set.words.size) { tracker?.done(); onFinished() }
+    }
     var showEnglish by rememberSaveable(set.id, index) { mutableStateOf(false) }
     var englishFirst by rememberSaveable { mutableStateOf(false) }
     val turn by animateFloatAsState(if (showEnglish) 180f else 0f, tween(350), label = "flip")
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        if (index >= set.words.size) {
+    if (index >= set.words.size) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             T(L("Masha'Allah! 🌟", "ماشاء اللہ! 🌟"), size = 24.sp, weight = FontWeight.Bold, urdu = urdu)
-            T(L("$known / ${set.words.size} known", "$known / ${set.words.size} یاد تھے"), size = 20.sp, color = Green, urdu = urdu,
+            T(L("You went through all ${set.words.size} words", "آپ نے سب ${set.words.size} الفاظ دیکھ لیے"), size = 17.sp, color = Green, urdu = urdu,
                 modifier = Modifier.testTag("arabic_cards_result"))
             Spacer(Modifier.height(12.dp))
             set.words.forEach { w ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).background(Color.White, RoundedCornerShape(12.dp)).clickable { speak(w.arabic) }
+                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).background(Color.White, RoundedCornerShape(12.dp)).clickable { speakArabic(w.arabic) }
                     .padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     T("${w.emoji}  ${w.english}", Modifier.weight(1f), size = 14.sp)
-                    T("(${w.urdu})", size = 13.sp, color = Quiet, urdu = true)
+                    T(urduMeaning(w.urdu), size = 13.sp, color = Quiet, urdu = true)
                     Spacer(Modifier.width(8.dp))
                     AR(w.arabic, size = 22.sp)
                 }
             }
             Spacer(Modifier.height(12.dp))
-            OutlinedButton(onClick = { index = 0; known = 0 }, border = BorderStroke(1.dp, Green)) { T(L("Go through again ↺", "دوبارہ دہرائیں ↺"), color = Green, urdu = urdu) }
-            Button(onClick = onDone, colors = ButtonDefaults.buttonColors(containerColor = Green),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("arabic_cards_done")) {
-                T(L("I have learned these words ✓", "میں نے یہ الفاظ سیکھ لیے ✓"), color = Color.White, weight = FontWeight.Bold, urdu = urdu)
-            }
-            return@Column
-        }
-        val w = set.words[index]
-        T(L("Card ${index + 1} / ${set.words.size}   ·   known: $known", "کارڈ ${index + 1} / ${set.words.size}   ·   یاد تھے: $known"),
-            size = 13.sp, color = Quiet, urdu = urdu)
-        T(L("Tap the card to turn it. 🔊 reads the Arabic.", "کارڈ پلٹنے کے لیے دبائیں۔ 🔊 عربی پڑھ کر سناتا ہے۔"), size = 13.sp, color = Quiet, urdu = urdu,
-            align = TextAlign.Center)
-        Spacer(Modifier.height(10.dp))
-        val arabicSide = showEnglish == englishFirst
-        Card(Modifier.fillMaxWidth().heightIn(min = 260.dp).graphicsLayer { rotationY = turn; cameraDistance = 12 * density }
-            .clickable { showEnglish = !showEnglish; if (showEnglish == englishFirst) speak(w.arabic) }   // read the Arabic when its side comes up
-            .testTag("arabic_card").semantics { contentDescription = "${w.arabic} — ${w.english} (${w.urdu})" },
-            colors = CardDefaults.cardColors(containerColor = if (arabicSide) Color.White else GreenSoft),
-            border = BorderStroke(2.dp, Green), shape = RoundedCornerShape(24.dp)) {
-            // mirror the back face so its text is not reversed after the turn
-            Column(Modifier.fillMaxWidth().heightIn(min = 260.dp).graphicsLayer { rotationY = if (turn > 90f) 180f else 0f }.padding(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                if (arabicSide) {
-                    AR(w.arabic, size = if (w.arabic.length > 14) 34.sp else 48.sp, modifier = Modifier.testTag("arabic_card_arabic"))
-                    T(w.translit, size = 16.sp, color = Quiet, align = TextAlign.Center)
-                    T("(${w.urdu})", size = 20.sp, color = Color(0xFF6A1B9A), align = TextAlign.Center, urdu = true,
-                        modifier = Modifier.testTag("arabic_card_urdu"))
-                } else {
-                    T(w.emoji, size = 52.sp)
-                    T(w.english, size = 28.sp, weight = FontWeight.Bold, color = Green, align = TextAlign.Center,
-                        modifier = Modifier.testTag("arabic_card_english"))
-                    T("(${w.urdu})", size = 20.sp, color = Color(0xFF6A1B9A), align = TextAlign.Center, urdu = true,
-                        modifier = Modifier.testTag("arabic_card_urdu"))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedButton(onClick = { index = 0 }, border = BorderStroke(1.5.dp, Green), shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.weight(1f).height(50.dp).testTag("arabic_cards_again")) {
+                    T(L("Go through again", "دوبارہ دہرائیں"), color = Green, weight = FontWeight.Bold, urdu = urdu)
+                }
+                Button(onClick = onBackToList, colors = ButtonDefaults.buttonColors(containerColor = Green), shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.weight(1f).height(50.dp).testTag("arabic_cards_done")) {
+                    T(L("Lesson list", "اسباق کی فہرست"), color = Color.White, weight = FontWeight.Bold, urdu = urdu)
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { speak(w.arabic) }, modifier = Modifier.testTag("arabic_card_speak")) { T("🔊 " + L("Hear it", "سنیں"), color = Green, urdu = urdu) }
-            TextButton(onClick = { englishFirst = !englishFirst; showEnglish = false }, modifier = Modifier.testTag("arabic_card_side")) {
-                T(if (englishFirst) L("Start with Arabic", "پہلے عربی دکھائیں") else L("Start with English", "پہلے انگریزی دکھائیں"), color = Green, size = 13.sp, urdu = urdu)
+        return
+    }
+    val w = set.words[index]
+    val arabicSide = showEnglish == englishFirst
+    // the sound always matches the side you see: Arabic word on the Arabic side, English on the English side
+    val sayShownSide = { if (arabicSide) speakArabic(w.arabic) else speakEnglish(w.english) }
+
+    Column(Modifier.fillMaxSize()) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            T(L("Card ${index + 1} of ${set.words.size}", "کارڈ ${index + 1} از ${set.words.size}"), size = 14.sp, color = Quiet, weight = FontWeight.Bold, urdu = urdu,
+                modifier = Modifier.testTag("arabic_card_count"))
+            Spacer(Modifier.height(6.dp))
+            androidx.compose.material3.LinearProgressIndicator(progress = { (index + 1f) / set.words.size }, color = Green, trackColor = GreenSoft,
+                modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)))
+            Spacer(Modifier.height(8.dp))
+            T(L("Tap the card to turn it.", "کارڈ پلٹنے کے لیے دبائیں۔"), size = 13.sp, color = Quiet, urdu = urdu, align = TextAlign.Center)
+            Spacer(Modifier.height(10.dp))
+            Card(Modifier.fillMaxWidth().heightIn(min = 260.dp).graphicsLayer { rotationY = turn; cameraDistance = 12 * density }
+                .clickable {
+                    showEnglish = !showEnglish
+                    val nowArabic = showEnglish == englishFirst
+                    if (nowArabic) speakArabic(w.arabic) else speakEnglish(w.english)
+                }
+                .testTag("arabic_card").semantics { contentDescription = "${w.arabic} — ${w.english} (${w.urdu})" },
+                colors = CardDefaults.cardColors(containerColor = if (arabicSide) Color.White else GreenSoft),
+                border = BorderStroke(2.dp, Green), shape = RoundedCornerShape(24.dp)) {
+                // mirror the back face so its text is not reversed after the turn
+                Column(Modifier.fillMaxWidth().heightIn(min = 260.dp).graphicsLayer { rotationY = if (turn > 90f) 180f else 0f }.padding(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    if (arabicSide) {
+                        AR(w.arabic, size = if (w.arabic.length > 14) 34.sp else 48.sp, modifier = Modifier.testTag("arabic_card_arabic"))
+                        T(w.translit, size = 16.sp, color = Quiet, align = TextAlign.Center)
+                    } else {
+                        T(w.emoji, size = 52.sp)
+                        T(w.english, size = 28.sp, weight = FontWeight.Bold, color = Green, align = TextAlign.Center,
+                            modifier = Modifier.testTag("arabic_card_english"))
+                    }
+                    T(urduMeaning(w.urdu), size = 20.sp, color = Color(0xFF6A1B9A), align = TextAlign.Center, urdu = true,
+                        modifier = Modifier.testTag("arabic_card_urdu"))
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = sayShownSide, modifier = Modifier.testTag("arabic_card_speak")) {
+                    T("🔊 " + if (arabicSide) L("Hear the Arabic", "عربی سنیں") else L("Hear the English", "انگریزی سنیں"), color = Green, urdu = urdu)
+                }
+                TextButton(onClick = { englishFirst = !englishFirst; showEnglish = false }, modifier = Modifier.testTag("arabic_card_side")) {
+                    T(if (englishFirst) L("Start with Arabic", "پہلے عربی دکھائیں") else L("Start with English", "پہلے انگریزی دکھائیں"), color = Green, size = 13.sp, urdu = urdu)
+                }
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(onClick = { known++; index++ }, modifier = Modifier.weight(1f).heightIn(min = 52.dp).testTag("arabic_card_knew"),
-                colors = ButtonDefaults.buttonColors(containerColor = Green)) { T(L("I knew it ✓", "یاد تھا ✓"), color = Color.White, weight = FontWeight.Bold, urdu = urdu) }
-            OutlinedButton(onClick = { index++ }, modifier = Modifier.weight(1f).heightIn(min = 52.dp).testTag("arabic_card_notyet"),
-                border = BorderStroke(1.dp, Green)) { T(L("Not yet ↺", "ابھی نہیں ↺"), color = Green, urdu = urdu) }
+        // Previous · Next
+        androidx.compose.material3.Surface(color = Color.White, shadowElevation = 10.dp) {
+            Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                val hasPrev = index > 0
+                OutlinedButton(onClick = { if (hasPrev) index-- }, enabled = hasPrev, shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.5.dp, if (hasPrev) Green else Color(0xFFDADFE5)),
+                    modifier = Modifier.weight(1f).height(50.dp).testTag("arabic_card_prev")) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = if (hasPrev) Green else Color(0xFFDADFE5), modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    T(L("Previous", "پچھلا"), color = if (hasPrev) Green else Quiet, weight = FontWeight.Bold, urdu = urdu)
+                }
+                Spacer(Modifier.width(12.dp))
+                val last = index == set.words.size - 1
+                Button(onClick = { index++ }, colors = ButtonDefaults.buttonColors(containerColor = Green), shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.weight(1f).height(50.dp).testTag("arabic_card_next")) {
+                    T(if (last) L("Finish ✓", "مکمل ✓") else L("Next", "اگلا"), color = Color.White, weight = FontWeight.Bold, urdu = urdu)
+                    if (!last) {
+                        Spacer(Modifier.width(6.dp))
+                        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
         }
     }
 }
@@ -377,7 +425,7 @@ private fun QuizScreen(level: Int, urdu: Boolean, speak: (String) -> Unit, onFin
                     ArQuestion.Kind.LISTEN -> T("🔊", size = 52.sp)
                     ArQuestion.Kind.MEANING -> {
                         T(q.prompt, size = 26.sp, weight = FontWeight.Bold, align = TextAlign.Center)
-                        T("(${q.options[q.correctIndex].urdu})", size = 18.sp, color = Color(0xFF6A1B9A), urdu = true)
+                        T(urduMeaning(q.options[q.correctIndex].urdu), size = 18.sp, color = Color(0xFF6A1B9A), urdu = true)
                     }
                 }
             }
@@ -393,7 +441,7 @@ private fun QuizScreen(level: Int, urdu: Boolean, speak: (String) -> Unit, onFin
                         if (chosen != null) T("${o.english}  (${o.urdu})", size = 13.sp, color = Quiet)
                     } else {
                         T(o.english, size = 20.sp, align = TextAlign.Center)
-                        T("(${o.urdu})", size = 15.sp, color = Color(0xFF6A1B9A), urdu = true)
+                        T(urduMeaning(o.urdu), size = 15.sp, color = Color(0xFF6A1B9A), urdu = true)
                     }
                 }
             }

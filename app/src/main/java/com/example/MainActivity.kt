@@ -294,7 +294,19 @@ class MainActivity : ComponentActivity() {
                                             }
                                         }
                                     },
-                                    onEarnRewards = { coins, stars, desc -> viewModel.earnCoinsAndStars(coins, stars, desc) }
+                                    onEarnRewards = { coins, stars, desc -> viewModel.earnCoinsAndStars(coins, stars, desc) },
+                                    onSpeakEnglish = { text ->
+                                        // a recorded English word if the app has one, else the phone's English voice
+                                        com.example.english.EnglishAudio.speak(this@MainActivity, text) { say ->
+                                            tts?.let { t ->
+                                                if (ttsReady) {
+                                                    t.language = Locale("en", "US")
+                                                    t.setSpeechRate(config.speechRate * 0.85f)
+                                                    t.speak(say, TextToSpeech.QUEUE_FLUSH, null, null)
+                                                }
+                                            }
+                                        }
+                                    }
                                 )
                             }
 
