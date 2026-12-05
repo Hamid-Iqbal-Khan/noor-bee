@@ -60,7 +60,7 @@ private data class Feature(val emoji: String, val title: String, val sub: String
 
 private val features = listOf(
     Feature("📖", "Noorani Qaida", "letters to Quran reading", Color(0xFFE8F5E9)),
-    Feature("🕋", "Quran", "short surahs, verse by verse", Color(0xFFE3F2FD)),
+    Feature("🕋", "Quran", "short surahs with audio", Color(0xFFE3F2FD)),
     Feature("🤲", "Daily Duas", "with meanings", Color(0xFFFFF3E0)),
     Feature("🔤", "English", "ABC to speaking", Color(0xFFF3E5F5)),
     Feature("✍️", "Arabic Words", "picture word cards", Color(0xFFFFEBEE)),
