@@ -18,6 +18,15 @@ class EnglishProgress(context: Context, profileId: Int) {
     private val prefs = context.applicationContext.getSharedPreferences("english_course_$profileId", Context.MODE_PRIVATE)
     fun isDone(lesson: String) = prefs.getBoolean("done_$lesson", false)
     fun markDone(lesson: String) = prefs.edit().putBoolean("done_$lesson", true).apply()
+    fun setDone(lesson: String, on: Boolean) = prefs.edit().putBoolean("done_$lesson", on).apply()
+    /** Stars for a lesson are given once, even if its box is unticked and ticked again. */
+    fun claimReward(lesson: String): Boolean {
+        if (prefs.getBoolean("rewarded_$lesson", false)) return false
+        prefs.edit().putBoolean("rewarded_$lesson", true).apply(); return true
+    }
+    /** The lesson last opened in each level, so Continue picks up where the child left off. */
+    fun last(stage: Int): String? = prefs.getString("last_$stage", null)
+    fun setLast(stage: Int, lesson: String) = prefs.edit().putString("last_$stage", lesson).apply()
     fun best(stage: Int) = prefs.getInt("best_$stage", 0)
     fun record(stage: Int, score: Int) {
         if (score > best(stage)) prefs.edit().putInt("best_$stage", score).apply()
@@ -25,10 +34,6 @@ class EnglishProgress(context: Context, profileId: Int) {
     }
     fun seen(): Set<String> = prefs.getStringSet("seen", emptySet()) ?: emptySet()
     fun markSeen(letter: String) = prefs.edit().putStringSet("seen", seen() + letter).apply()
-    /** Items the child has ticked in a lesson (each letter, word, sentence… has its own checkbox). */
-    fun checked(lesson: String): Set<String> = prefs.getStringSet("chk_$lesson", emptySet())?.toSet() ?: emptySet()
-    fun setChecked(lesson: String, item: String, on: Boolean) =
-        prefs.edit().putStringSet("chk_$lesson", if (on) checked(lesson) + item else checked(lesson) - item).apply()
 
     companion object {
         const val QUIZ_LENGTH = 10

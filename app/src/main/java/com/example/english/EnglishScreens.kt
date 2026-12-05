@@ -133,29 +133,32 @@ fun EnglishScreen(
                 }, onDone = { page = "home"; refresh++ }) }
                 lesson != null -> {
                     val idx = st.lessons.indexOf(lesson)
+                    LaunchedEffect(lesson.id) { progress.setLast(stage, lesson.id) }
                     TrackLesson(profileId, "English", lesson.id, "Level $stage · ${lesson.title}") {
                         LessonScreen(lesson, progress, onSpeak,
+                            done = refresh >= 0 && progress.isDone(lesson.id),
+                            onDoneChange = { on ->
+                                progress.setDone(lesson.id, on)
+                                if (on && progress.claimReward(lesson.id)) onEarnRewards(5, 20, "English: ${lesson.title}")
+                                refresh++
+                            },
                             prev = st.lessons.getOrNull(idx - 1),
                             next = st.lessons.getOrNull(idx + 1),
-                            onGo = { page = it; refresh++ },
-                            onCompleted = {
-                                if (!progress.isDone(lesson.id)) {
-                                    progress.markDone(lesson.id); onEarnRewards(5, 20, "English: ${lesson.title}")
-                                }
-                                refresh++
-                            })
+                            onGo = { page = it; refresh++ })
                     }
                 }
                 page == "credits" -> CreditsScreen()
                 page == "sounds" -> LetterSoundsScreen()
-                else -> EnglishHome(progress, refresh, stage, onStage = { stage = it }) { page = it }
+                else -> EnglishHome(progress, refresh, stage, onStage = { stage = it },
+                    onReward = { t -> onEarnRewards(5, 20, "English: $t") }, onRefresh = { refresh++ }) { page = it }
             }
         }
     }
 }
 
 @Composable
-private fun EnglishHome(progress: EnglishProgress, refreshKey: Int, stage: Int, onStage: (Int) -> Unit, open: (String) -> Unit) {
+private fun EnglishHome(progress: EnglishProgress, refreshKey: Int, stage: Int, onStage: (Int) -> Unit,
+                        onReward: (String) -> Unit, onRefresh: () -> Unit, open: (String) -> Unit) {
     val done = { l: String -> refreshKey >= 0 && progress.isDone(l) }
     val st = EnglishCourse.stage(stage)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -182,7 +185,11 @@ private fun EnglishHome(progress: EnglishProgress, refreshKey: Int, stage: Int, 
                     modifier = Modifier.fillMaxWidth().height(8.dp).testTag("english_progress_$stage"))
             }
         }
-        val next = st.lessons.firstOrNull { !done(it.id) }
+        // Continue: the lesson last opened if it isn't finished, else the next unfinished one after it
+        val last = progress.last(stage)?.let { id -> st.lessons.indexOfFirst { it.id == id } } ?: -1
+        val next = st.lessons.getOrNull(last)?.takeIf { !done(it.id) }
+            ?: st.lessons.drop(last + 1).firstOrNull { !done(it.id) }
+            ?: st.lessons.firstOrNull { !done(it.id) }
         if (next != null) {
             Button(onClick = { open(next.id) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("english_continue"),
                 colors = ButtonDefaults.buttonColors(containerColor = Green)) {
@@ -195,7 +202,10 @@ private fun EnglishHome(progress: EnglishProgress, refreshKey: Int, stage: Int, 
                 T("Tip: finish the Level ${prev.number} practice first. You can still start now if you like.", Modifier.padding(12.dp), size = 13.sp)
             }
         }
-        st.lessons.forEachIndexed { i, l -> LessonCard("english_lesson_${l.id}", i + 1, l.title, l.subtitle, done(l.id)) { open(l.id) } }
+        st.lessons.forEachIndexed { i, l ->
+            LessonCard("english_lesson_${l.id}", i + 1, l.title, l.subtitle, done(l.id),
+                onTick = { on -> progress.setDone(l.id, on); if (on && progress.claimReward(l.id)) onReward(l.title); onRefresh() }) { open(l.id) }
+        }
         val best = progress.best(stage)
         LessonCard("english_quiz_$stage", st.lessons.size + 1, "Level $stage practice",
             if (best > 0) "Best score: $best/10  ·  8 correct completes the level" else "10 questions  ·  8 correct completes the level",
@@ -248,18 +258,23 @@ private fun CreditsScreen() {
 }
 
 @Composable
-private fun LessonCard(tag: String, number: Int, title: String, subtitle: String, done: Boolean, onClick: () -> Unit) {
+private fun LessonCard(tag: String, number: Int, title: String, subtitle: String, done: Boolean,
+                       onTick: ((Boolean) -> Unit)? = null, onClick: () -> Unit) {
     Card(Modifier.fillMaxWidth().clickable(onClick = onClick).testTag(tag), colors = CardDefaults.cardColors(containerColor = Color.White),
         border = BorderStroke(1.dp, if (done) Green else Edge), shape = RoundedCornerShape(18.dp)) {
-        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(44.dp).background(if (done) Green else GreenSoft, CircleShape), contentAlignment = Alignment.Center) {
-                T(if (done) "✓" else number.toString(), size = 17.sp, color = if (done) Color.White else Green, weight = FontWeight.Bold)
+        Row(Modifier.padding(start = 14.dp, top = 12.dp, bottom = 12.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(40.dp).background(if (done) Green else GreenSoft, CircleShape), contentAlignment = Alignment.Center) {
+                T(number.toString(), size = 16.sp, color = if (done) Color.White else Green, weight = FontWeight.Bold)
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                T(title, size = 17.sp, weight = FontWeight.Bold)
+                T(title, size = 16.sp, weight = FontWeight.Bold)
                 T(subtitle, size = 12.sp, color = Quiet)
             }
+            if (onTick != null) Checkbox(checked = done, onCheckedChange = onTick,
+                colors = CheckboxDefaults.colors(checkedColor = Green, uncheckedColor = Quiet, checkmarkColor = Color.White),
+                modifier = Modifier.testTag("${tag}_check"))
+            else if (done) T("✓", Modifier.padding(horizontal = 12.dp), size = 20.sp, color = Green, weight = FontWeight.Bold)
         }
     }
 }
@@ -267,75 +282,35 @@ private fun LessonCard(tag: String, number: Int, title: String, subtitle: String
 // ---------------------------------------------------------------------------------------------------
 // Lessons
 // ---------------------------------------------------------------------------------------------------
-/** What a child ticks in a lesson: one box per letter, word, sentence, tip or phrase; one for a whole story or talk. */
-internal fun checkKeys(l: EnLesson): List<String> = when (l.kind) {
-    LessonKind.ALPHABET -> listOf("alphabet")
-    LessonKind.SOUNDS -> l.sounds.map { "s_" + it.grapheme } + l.words.map { "w_" + it.word }
-    LessonKind.WORDS -> l.words.map { "w_" + it.word }
-    LessonKind.PAIRS -> l.pairs.map { "p_" + it.first.word }
-    LessonKind.VOCAB -> listOf("vocab")
-    LessonKind.GRAMMAR -> l.tips.map { "t_" + it.title }
-    LessonKind.TRICKY -> listOf("tricky")
-    LessonKind.SENTENCES -> l.sentences.map { "se_" + it.text }
-    LessonKind.STORY -> listOf("story")
-    LessonKind.CARDS -> listOf("cards")
-    LessonKind.PHRASES -> l.phrases.map { "ph_" + it.text }
-    LessonKind.DIALOGUE -> listOf("dialogue")
-    LessonKind.REPEAT -> listOf("repeat")
-}.distinct()
-
-/** A lesson item with its checkbox on the right. */
+/** Standard lesson footer: Previous · this lesson's checkbox · Next. */
 @Composable
-private fun Checked(key: String, on: Boolean, toggle: (String, Boolean) -> Unit, content: @Composable () -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f)) { content() }
-        Checkbox(checked = on, onCheckedChange = { toggle(key, it) },
-            colors = CheckboxDefaults.colors(checkedColor = Green, uncheckedColor = Quiet, checkmarkColor = Color.White),
-            modifier = Modifier.testTag("english_check_$key").semantics { contentDescription = "Done: $key" })
-    }
-}
-
-/** One checkbox for a whole block (a story, a conversation, the alphabet…). */
-@Composable
-private fun BlockCheck(key: String, label: String, on: Boolean, toggle: (String, Boolean) -> Unit) {
-    Card(Modifier.fillMaxWidth().clickable { toggle(key, !on) }, colors = CardDefaults.cardColors(containerColor = if (on) GreenSoft else Color.White),
-        border = BorderStroke(1.dp, if (on) Green else Edge)) {
-        Row(Modifier.padding(horizontal = 12.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-            T(label, Modifier.weight(1f), size = 15.sp, weight = FontWeight.Bold, color = if (on) Green else Ink)
-            Checkbox(checked = on, onCheckedChange = { toggle(key, it) },
-                colors = CheckboxDefaults.colors(checkedColor = Green, uncheckedColor = Quiet, checkmarkColor = Color.White),
-                modifier = Modifier.testTag("english_check_$key"))
-        }
-    }
-}
-
-/** Standard lesson footer: Previous · progress · Next. */
-@Composable
-private fun LessonNavBar(done: Int, total: Int, prevTitle: String?, onPrev: () -> Unit, nextLabel: String, onNext: () -> Unit) {
+private fun LessonNavBar(done: Boolean, onDoneChange: (Boolean) -> Unit, hasPrev: Boolean, onPrev: () -> Unit, nextLabel: String, onNext: () -> Unit) {
     Surface(color = Color.White, shadowElevation = 8.dp) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp)) {
-            LinearProgressIndicator(progress = { if (total == 0) 0f else done / total.toFloat() }, color = Green, trackColor = GreenSoft,
-                modifier = Modifier.fillMaxWidth().height(6.dp).testTag("english_lesson_progress"))
-            Spacer(Modifier.height(8.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = onPrev, enabled = prevTitle != null, border = BorderStroke(1.dp, if (prevTitle != null) Green else Edge),
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("english_prev_lesson")) {
-                    T("‹  Previous", color = if (prevTitle != null) Green else Quiet, weight = FontWeight.Bold, size = 15.sp)
-                }
-                T(if (done >= total) "✓ Done" else "$done / $total", Modifier.padding(horizontal = 10.dp).testTag("english_lesson_count"),
-                    size = 14.sp, color = if (done >= total) Green else Quiet, weight = FontWeight.Bold, align = TextAlign.Center)
-                Button(onClick = onNext, colors = ButtonDefaults.buttonColors(containerColor = Green),
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("english_next_lesson")) {
-                    T("$nextLabel  ›", color = Color.White, weight = FontWeight.Bold, size = 15.sp, align = TextAlign.Center)
-                }
+        Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            OutlinedButton(onClick = onPrev, enabled = hasPrev, border = BorderStroke(1.dp, if (hasPrev) Green else Edge),
+                contentPadding = PaddingValues(horizontal = 8.dp),
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("english_prev_lesson")) {
+                T("‹ Previous", color = if (hasPrev) Green else Quiet, weight = FontWeight.Bold, size = 14.sp)
+            }
+            Row(Modifier.padding(horizontal = 4.dp).clickable { onDoneChange(!done) }.testTag("english_lesson_done"),
+                verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = done, onCheckedChange = onDoneChange,
+                    colors = CheckboxDefaults.colors(checkedColor = Green, uncheckedColor = Quiet, checkmarkColor = Color.White),
+                    modifier = Modifier.testTag("english_lesson_done_box"))
+                T("Done", size = 14.sp, color = if (done) Green else Quiet, weight = FontWeight.Bold)
+            }
+            Button(onClick = onNext, colors = ButtonDefaults.buttonColors(containerColor = Green), contentPadding = PaddingValues(horizontal = 8.dp),
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("english_next_lesson")) {
+                T("$nextLabel ›", color = Color.White, weight = FontWeight.Bold, size = 14.sp, align = TextAlign.Center)
             }
         }
     }
 }
 
 @Composable
-private fun LessonScreen(l: EnLesson, progress: EnglishProgress, speakIn: (String) -> Unit,
-                         prev: EnLesson?, next: EnLesson?, onGo: (String) -> Unit, onCompleted: () -> Unit) {
+private fun LessonScreen(l: EnLesson, progress: EnglishProgress, speakIn: (String) -> Unit, done: Boolean, onDoneChange: (Boolean) -> Unit,
+                         prev: EnLesson?, next: EnLesson?, onGo: (String) -> Unit) {
     val tracker = LocalLessonTracker.current
     val speak: (String) -> Unit = { tracker?.heard(it); speakIn(it) }
     // items a child can tap and hear in this lesson (stories, repeat and cards count pages instead)
@@ -344,80 +319,58 @@ private fun LessonScreen(l: EnLesson, progress: EnglishProgress, speakIn: (Strin
             l.tips.sumOf { it.examples.size } + l.dialogue.size + (if (l.kind == LessonKind.TRICKY) l.tricky.size else 0)
         if (l.kind !in setOf(LessonKind.STORY, LessonKind.REPEAT, LessonKind.CARDS) && n > 0) tracker?.expect(n)
     }
-    val keys = remember(l.id) { checkKeys(l) }
-    var checked by remember(l.id) { mutableStateOf(progress.checked(l.id).intersect(keys.toSet())) }
-    val toggle: (String, Boolean) -> Unit = { k, on ->
-        progress.setChecked(l.id, k, on)
-        checked = progress.checked(l.id).intersect(keys.toSet())
-        if (checked.size == keys.size) { tracker?.done(); onCompleted() }
-    }
-    val isOn = { k: String -> k in checked }
-
+    val setDone: (Boolean) -> Unit = { on -> if (on) tracker?.done(); onDoneChange(on) }
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f)) {
             if (l.kind == LessonKind.CARDS) {
-                Flashcards(l.tricky, speak) { if (!isOn("cards")) toggle("cards", true) }
+                Flashcards(l.tricky, speak) { }
             } else {
-                var seen by remember { mutableStateOf(progress.seen()) }
-                LazyColumn(Modifier.fillMaxSize().testTag("english_${l.id}_list"), state = trackedListState(), contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    item { T(l.intro, size = 14.sp, color = Quiet) }
-                    item { T("Tick ☑ each part when you have read it.", size = 12.sp, color = Quiet) }
-                    when (l.kind) {
-                        LessonKind.ALPHABET -> {
-                            alphabet(l.sounds, seen, speak) { progress.markSeen(it); seen = progress.seen() }
-                            item { BlockCheck("alphabet", "I know all the letters", isOn("alphabet"), toggle) }
-                        }
-                        LessonKind.SOUNDS -> {
-                            items(l.sounds, key = { "s_" + it.grapheme }) { Checked("s_" + it.grapheme, isOn("s_" + it.grapheme), toggle) { SoundRow(it, speak) } }
-                            if (l.id == "e1.2" || l.id == "e1.3") {
-                                item { T("Words you can read now:", size = 15.sp, weight = FontWeight.Bold) }
-                                items(EnglishCourse.groups.filter { g -> g.first.split(' ').all { p -> l.sounds.any { it.grapheme == p } } },
-                                    key = { it.first }) { g -> Card(colors = CardDefaults.cardColors(containerColor = GreenSoft)) {
-                                        Column(Modifier.padding(10.dp)) { T(g.first, size = 20.sp, color = Green, weight = FontWeight.Bold); T(g.second, size = 13.sp) }
-                                    } }
-                            }
-                            if (l.words.isNotEmpty()) {
-                                item { T("Read these words:", size = 15.sp, weight = FontWeight.Bold) }
-                                items(l.words, key = { "w_" + it.word }) { Checked("w_" + it.word, isOn("w_" + it.word), toggle) { WordRow(it, speak) } }
-                            }
-                        }
-                        LessonKind.WORDS -> items(l.words, key = { "w_" + it.word }) { Checked("w_" + it.word, isOn("w_" + it.word), toggle) { WordRow(it, speak) } }
-                        LessonKind.PAIRS -> items(l.pairs, key = { "p_" + it.first.word }) { (a, b) -> Checked("p_" + a.word, isOn("p_" + a.word), toggle) { PairRow(a, b, l.pairJoin, speak) } }
-                        LessonKind.VOCAB -> {
-                            vocabGrid(l.vocab, speak)
-                            item { BlockCheck("vocab", "I learnt these words", isOn("vocab"), toggle) }
-                        }
-                        LessonKind.GRAMMAR -> items(l.tips, key = { "t_" + it.title }) { Checked("t_" + it.title, isOn("t_" + it.title), toggle) { TipCard(it, speak) } }
-                        LessonKind.TRICKY -> {
-                            trickyWords(l.tricky, speak)
-                            item { BlockCheck("tricky", "I can read these words", isOn("tricky"), toggle) }
-                        }
-                        LessonKind.SENTENCES -> items(l.sentences, key = { it.text }) { Checked("se_" + it.text, isOn("se_" + it.text), toggle) { SentenceCard(it, speak) } }
-                        LessonKind.STORY -> {
-                            item(key = "story_${l.id}") { StoryPager(l.id, l.sentences, speak) }
-                            item { BlockCheck("story", "I read the story", isOn("story"), toggle) }
-                        }
-                        LessonKind.CARDS -> Unit
-                        LessonKind.PHRASES -> items(l.phrases, key = { "ph_" + it.text }) { Checked("ph_" + it.text, isOn("ph_" + it.text), toggle) { PhraseCard(it, speak) } }
-                        LessonKind.DIALOGUE -> {
-                            dialogues(l.id, listOf(l.dialogue), speak)
-                            item { BlockCheck("dialogue", "I listened and practised", isOn("dialogue"), toggle) }
-                        }
-                        LessonKind.REPEAT -> {
-                            item(key = "repeat_${l.id}") { RepeatCard(l.id, l.dialogue, speak) }
-                            item { BlockCheck("repeat", "I said every line", isOn("repeat"), toggle) }
-                        }
-                    }
-                }
+                LessonBody(l, progress, speak)
             }
         }
-        LessonNavBar(
-            done = checked.size, total = keys.size,
-            prevTitle = prev?.title, onPrev = { prev?.let { onGo(it.id) } },
-            nextLabel = if (next != null) "Next" else "Practice",
-            onNext = { onGo(next?.id ?: "quiz") }
-        )
+        LessonNavBar(done, setDone, hasPrev = prev != null, onPrev = { prev?.let { onGo(it.id) } },
+            nextLabel = if (next != null) "Next" else "Practice", onNext = { onGo(next?.id ?: "quiz") })
+    }
+}
+
+@Composable
+private fun LessonBody(l: EnLesson, store: EnglishProgress, speak: (String) -> Unit) {
+    var seen by remember { mutableStateOf(store.seen()) }
+    LazyColumn(Modifier.fillMaxSize().testTag("english_${l.id}_list"), state = trackedListState(), contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item { T(l.intro, size = 14.sp, color = Quiet) }
+        when (l.kind) {
+            LessonKind.ALPHABET -> alphabet(l.sounds, seen, speak) { store.markSeen(it); seen = store.seen() }
+            LessonKind.SOUNDS -> {
+                items(l.sounds, key = { "s_" + it.grapheme }) { SoundRow(it, speak) }
+                if (l.id == "e1.2" || l.id == "e1.3") {
+                    item { T("Words you can read now:", size = 15.sp, weight = FontWeight.Bold) }
+                    items(EnglishCourse.groups.filter { g -> g.first.split(' ').all { p -> l.sounds.any { it.grapheme == p } } },
+                        key = { it.first }) { g -> Card(colors = CardDefaults.cardColors(containerColor = GreenSoft)) {
+                            Column(Modifier.padding(10.dp)) {
+                                T(g.first.split(' ').joinToString("  ·  ") { it.uppercase() }, size = 20.sp, color = Green, weight = FontWeight.Bold)
+                                T(g.second, size = 13.sp)
+                            }
+                        } }
+                }
+                if (l.words.isNotEmpty()) {
+                    item { T("Read these words:", size = 15.sp, weight = FontWeight.Bold) }
+                    items(l.words, key = { "w_" + it.word }) { WordRow(it, speak) }
+                }
+            }
+            LessonKind.WORDS -> items(l.words, key = { "w_" + it.word }) { WordRow(it, speak) }
+            LessonKind.PAIRS -> items(l.pairs, key = { "p_" + it.first.word }) { (a, b) -> PairRow(a, b, l.pairJoin, speak) }
+            LessonKind.VOCAB -> vocabGrid(l.vocab, speak)
+            LessonKind.GRAMMAR -> items(l.tips, key = { "t_" + it.title }) { TipCard(it, speak) }
+            LessonKind.TRICKY -> trickyWords(l.tricky, speak)
+            LessonKind.SENTENCES -> items(l.sentences, key = { it.text }) { SentenceCard(it, speak) }
+            LessonKind.STORY -> item(key = "story_${l.id}") { StoryPager(l.id, l.sentences, speak) }
+            LessonKind.CARDS -> Unit
+            LessonKind.PHRASES -> items(l.phrases, key = { "ph_" + it.text }) { PhraseCard(it, speak) }
+            LessonKind.DIALOGUE -> dialogues(l.id, listOf(l.dialogue), speak)
+            LessonKind.REPEAT -> item(key = "repeat_${l.id}") { RepeatCard(l.id, l.dialogue, speak) }
+        }
+        item { Spacer(Modifier.height(8.dp)) }
     }
 }
 

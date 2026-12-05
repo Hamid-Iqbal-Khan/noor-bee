@@ -1,12 +1,10 @@
 package com.example.english
 
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
@@ -53,20 +51,6 @@ class EnglishScreensTest {
     rule.onNodeWithTag(tag).performClick(); rule.waitForIdle()
   }
 
-  private val uncheckedBox = SemanticsMatcher("an unticked lesson checkbox") { n ->
-    n.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("english_check_") == true &&
-      n.config.getOrNull(SemanticsProperties.ToggleableState) == ToggleableState.Off
-  }
-
-  private fun tickVisible() {
-    var guard = 0
-    while (guard++ < 50) {
-      val left = rule.onAllNodes(uncheckedBox).fetchSemanticsNodes()
-      if (left.isEmpty()) break
-      rule.onAllNodes(uncheckedBox)[0].performClick(); rule.waitForIdle()
-    }
-  }
-
   private fun walk(stage: Int) {
     launch(stage); shot("stage${stage}_home")
     val lessons = EnglishCourse.stage(stage).lessons
@@ -84,11 +68,12 @@ class EnglishScreensTest {
         rule.onNodeWithTag("english_cards_result").assertExists()
       } else {
         val list = rule.onNodeWithTag("english_${l.id}_list")
-        tickVisible()
         var i = 0
-        while (i < 200) { try { list.performScrollToIndex(i) } catch (_: Throwable) { break }; rule.waitForIdle(); tickVisible(); i++ }
+        while (i < 200) { try { list.performScrollToIndex(i) } catch (_: Throwable) { break }; rule.waitForIdle(); i++ }
       }
-      rule.onNodeWithTag("english_lesson_count").assertTextEquals("✓ Done")
+      // one checkbox for the whole lesson
+      rule.onNodeWithTag("english_lesson_done_box").assertIsOff().performClick(); rule.waitForIdle()
+      rule.onNodeWithTag("english_lesson_done_box").assertIsOn()
       rule.onNodeWithTag("english_next_lesson").performClick(); rule.waitForIdle()
     }
     // Next on the last lesson opens the level practice
@@ -132,6 +117,20 @@ class EnglishScreensTest {
     launch(1); open("english_grownups")
     rule.onNodeWithTag("english_sounds_list").assertExists()
     rule.onNodeWithTag("english_sound_a_record").assertExists(); shot("grownup_sounds")
+  }
+
+  @Test fun lessonList_checkboxMarksLessonDone_andContinueResumes() {
+    launch(1)
+    rule.onNodeWithTag("english_lesson_e1.3_check").performScrollTo().performClick(); rule.waitForIdle()
+    rule.onNodeWithTag("english_lesson_e1.3_check").assertIsOn()
+    assertTrue("ticking a lesson gives its stars once", rewards == 1)
+    rule.onNodeWithTag("english_lesson_e1.3_check").performClick(); rule.waitForIdle()
+    rule.onNodeWithTag("english_lesson_e1.3_check").performClick(); rule.waitForIdle()
+    assertTrue(rewards == 1)
+    // open lesson 5, go back: Continue now resumes lesson 5
+    open("english_lesson_e1.5"); rule.onNodeWithTag("english_back").performClick(); rule.waitForIdle()
+    rule.onNodeWithTag("english_continue").assertTextContains("CK, E, U, R", substring = true)
+    shot("stage1_home_checks")
   }
 
   @Test fun continueButton_opensNextLesson() {
