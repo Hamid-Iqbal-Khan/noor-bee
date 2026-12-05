@@ -25,6 +25,10 @@ class EnglishProgress(context: Context, profileId: Int) {
     }
     fun seen(): Set<String> = prefs.getStringSet("seen", emptySet()) ?: emptySet()
     fun markSeen(letter: String) = prefs.edit().putStringSet("seen", seen() + letter).apply()
+    /** Items the child has ticked in a lesson (each letter, word, sentence… has its own checkbox). */
+    fun checked(lesson: String): Set<String> = prefs.getStringSet("chk_$lesson", emptySet())?.toSet() ?: emptySet()
+    fun setChecked(lesson: String, item: String, on: Boolean) =
+        prefs.edit().putStringSet("chk_$lesson", if (on) checked(lesson) + item else checked(lesson) - item).apply()
 
     companion object {
         const val QUIZ_LENGTH = 10

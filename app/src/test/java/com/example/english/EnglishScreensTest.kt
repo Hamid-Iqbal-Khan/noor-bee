@@ -1,5 +1,11 @@
 package com.example.english
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
@@ -46,10 +52,29 @@ class EnglishScreensTest {
     rule.onNodeWithTag(tag).performClick(); rule.waitForIdle()
   }
 
+  private val uncheckedBox = SemanticsMatcher("an unticked lesson checkbox") { n ->
+    n.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("english_check_") == true &&
+      n.config.getOrNull(SemanticsProperties.ToggleableState) == ToggleableState.Off
+  }
+
+  private fun tickVisible() {
+    var guard = 0
+    while (guard++ < 50) {
+      val left = rule.onAllNodes(uncheckedBox).fetchSemanticsNodes()
+      if (left.isEmpty()) break
+      rule.onAllNodes(uncheckedBox)[0].performClick(); rule.waitForIdle()
+    }
+  }
+
   private fun walk(stage: Int) {
     launch(stage); shot("stage${stage}_home")
-    EnglishCourse.stage(stage).lessons.forEach { l ->
-      open("english_lesson_${l.id}"); shot("stage${stage}_${l.id}")
+    val lessons = EnglishCourse.stage(stage).lessons
+    open("english_lesson_${lessons.first().id}")
+    lessons.forEachIndexed { n, l ->
+      shot("stage${stage}_${l.id}")
+      // Previous is off on the first lesson, on afterwards
+      if (n == 0) rule.onNodeWithTag("english_prev_lesson").assertIsNotEnabled()
+      else rule.onNodeWithTag("english_prev_lesson").assertIsEnabled()
       if (l.kind == LessonKind.CARDS) {
         repeat(15) {
           rule.onNodeWithTag("english_card").performClick(); rule.waitForIdle()
@@ -58,12 +83,14 @@ class EnglishScreensTest {
         rule.onNodeWithTag("english_cards_result").assertExists()
       } else {
         val list = rule.onNodeWithTag("english_${l.id}_list")
+        tickVisible()
         var i = 0
-        while (i < 200) { try { list.performScrollToIndex(i) } catch (_: Throwable) { break }; rule.waitForIdle(); i++ }
+        while (i < 200) { try { list.performScrollToIndex(i) } catch (_: Throwable) { break }; rule.waitForIdle(); tickVisible(); i++ }
       }
-      rule.onNodeWithTag("english_done").performScrollTo().performClick(); rule.waitForIdle()
+      rule.onNodeWithTag("english_lesson_count").assertTextEquals("✓ Done")
+      rule.onNodeWithTag("english_next_lesson").performClick(); rule.waitForIdle()
     }
-    open("english_quiz_$stage")
+    // Next on the last lesson opens the level practice
     repeat(10) {
       rule.onNodeWithTag("english_option_0").performScrollTo().performClick(); rule.waitForIdle()
       rule.onNodeWithTag("english_next").performScrollTo().performClick(); rule.waitForIdle()
