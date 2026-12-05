@@ -40,7 +40,15 @@ class MainActivity : ComponentActivity() {
         }
         
         // Edge-to-edge support is mandatory under specifications
-        enableEdgeToEdge()
+        // The app is always light, so the status and navigation bars always use dark icons.
+        // (With the phone in dark mode, the default picked white icons that vanished on the
+        // light background: only the battery number showed.)
+        enableEdgeToEdge(
+            statusBarStyle = androidx.activity.SystemBarStyle.light(
+                android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = androidx.activity.SystemBarStyle.light(
+                android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+        )
 
         setContent {
             // Read dynamic parent config
