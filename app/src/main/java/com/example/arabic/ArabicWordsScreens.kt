@@ -266,7 +266,9 @@ private fun Row_(tag: String, number: Int, title: String, subtitle: String, done
 
 /** One card at a time. Front: Arabic (Urdu). Tap: English (Urdu). The voice reads the Arabic. */
 /** Urdu meaning in brackets, kept right-to-left as one piece so nested brackets stay in order. */
-private fun urduMeaning(u: String) = "⁧" + (if ('(' in u) u else "($u)") + "⁩"
+private val RLI = Char(0x2067).toString()   // right-to-left isolate
+private val PDI = Char(0x2069).toString()   // end of isolate
+private fun urduMeaning(u: String) = RLI + (if ('(' in u) u else "($u)") + PDI
 
 @Composable
 private fun CardsScreen(set: ArSet, urdu: Boolean, speakArabic: (String) -> Unit, speakEnglish: (String) -> Unit,
