@@ -66,12 +66,6 @@ internal fun Stage4Lesson(page: String, play: (String, String) -> Unit, onDone: 
             "s4_falaq" -> surah(play, QaidaStage4.falaq)
             "s4_nas" -> surah(play, QaidaStage4.nas)
         }
-        item {
-            Button(onClick = onDone, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("qaida_s4_done"),
-                colors = ButtonDefaults.buttonColors(containerColor = Green)) {
-                UrduText("میں نے یہ سبق پڑھ لیا ✓", size = 15.sp, color = Color.White, weight = FontWeight.Bold)
-            }
-        }
     }
 }
 

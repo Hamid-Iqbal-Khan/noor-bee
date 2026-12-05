@@ -1,5 +1,9 @@
 package com.example.qaida
 
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -55,8 +59,8 @@ class QaidaScreensTest {
   fun phone_soundsAndHarakat() {
     launch()
     rule.onNodeWithTag("lesson_sounds").performClick(); rule.waitForIdle(); shot("phone_04_sounds")
-    rule.onNodeWithTag("qaida_sounds_list").performScrollToNode(hasTestTag("qaida_sounds_done"))
-    rule.onNodeWithTag("qaida_sounds_done").performClick(); rule.waitForIdle()
+    rule.onNodeWithTag("qaida_lesson_done").performClick(); rule.waitForIdle()
+    rule.onNodeWithTag("qaida_back").performClick(); rule.waitForIdle()
     assertTrue("lesson 1.2 rewarded", rewards == 1)
     rule.onNodeWithTag("lesson_harakat").performClick(); rule.waitForIdle(); shot("phone_05_harakat")
   }
@@ -95,11 +99,30 @@ class QaidaScreensTest {
       rule.onNodeWithTag("qaida_root").performScrollToNodeSafe("lesson_s2_$b")
       rule.onNodeWithTag("lesson_s2_$b").performClick(); rule.waitForIdle()
       shot("phone_s2_0${i + 2}_$b")
-      rule.onNodeWithTag("qaida_s2_${b}_list").performScrollToNode(hasTestTag("qaida_s2_done"))
-      rule.onNodeWithTag("qaida_s2_done").performClick(); rule.waitForIdle()
+      rule.onNodeWithTag("qaida_lesson_done").performClick(); rule.waitForIdle()
+      rule.onNodeWithTag("qaida_back").performClick(); rule.waitForIdle()
     }
     assertTrue("six stage-2 boards rewarded", rewards == 6)
     shot("phone_s2_08_home_done")
+  }
+
+  @Test @Config(qualifiers = RobolectricDeviceQualifiers.Pixel8)
+  fun phone_lessonFooter_previousNextAndDone() {
+    launch(stage = 2)
+    rule.onNodeWithTag("lesson_s2_joining").performClick(); rule.waitForIdle()
+    rule.onNodeWithTag("qaida_lesson_prev").assertIsNotEnabled()
+    rule.onNodeWithTag("qaida_lesson_done").assertIsOff().performClick(); rule.waitForIdle()
+    rule.onNodeWithTag("qaida_lesson_done").assertIsOn()
+    assertTrue(rewards == 1)
+    shot("phone_footer_done")
+    rule.onNodeWithTag("qaida_lesson_next").performClick(); rule.waitForIdle()
+    rule.onNodeWithTag("qaida_s2_muqattaat_list").assertExists()
+    rule.onNodeWithTag("qaida_lesson_prev").assertIsEnabled().performClick(); rule.waitForIdle()
+    rule.onNodeWithTag("qaida_s2_joining_list").assertExists()
+    // untick and tick again: no second reward
+    rule.onNodeWithTag("qaida_lesson_done").performClick(); rule.waitForIdle()
+    rule.onNodeWithTag("qaida_lesson_done").performClick(); rule.waitForIdle()
+    assertTrue(rewards == 1)
   }
 
   @Test @Config(qualifiers = RobolectricDeviceQualifiers.Pixel8)
@@ -140,8 +163,8 @@ class QaidaScreensTest {
     listOf("tashdeed", "ghunna", "madd", "shamsi", "fatiha", "ikhlas").forEachIndexed { i, b ->
       rule.onNodeWithTag("lesson_s3_$b").performScrollToSafe(); rule.onNodeWithTag("lesson_s3_$b").performClick(); rule.waitForIdle()
       shot("phone_s3_0${i + 2}_$b")
-      rule.onNodeWithTag("qaida_s3_${b}_list").performScrollToNode(hasTestTag("qaida_s3_done"))
-      rule.onNodeWithTag("qaida_s3_done").performClick(); rule.waitForIdle()
+      rule.onNodeWithTag("qaida_lesson_done").performClick(); rule.waitForIdle()
+      rule.onNodeWithTag("qaida_back").performClick(); rule.waitForIdle()
     }
     assertTrue("six stage-3 lessons rewarded", rewards == 6)
     rule.onNodeWithTag("lesson_s3_quiz").performScrollToSafe(); rule.onNodeWithTag("lesson_s3_quiz").performClick(); rule.waitForIdle()
@@ -173,8 +196,8 @@ class QaidaScreensTest {
     listOf("stop", "signs", "qalqalah", "kawthar", "falaq", "nas").forEachIndexed { i, b ->
       rule.onNodeWithTag("lesson_s4_$b").performScrollToSafe(); rule.onNodeWithTag("lesson_s4_$b").performClick(); rule.waitForIdle()
       shot("phone_s4_0${i + 2}_$b")
-      rule.onNodeWithTag("qaida_s4_${b}_list").performScrollToNode(hasTestTag("qaida_s4_done"))
-      rule.onNodeWithTag("qaida_s4_done").performClick(); rule.waitForIdle()
+      rule.onNodeWithTag("qaida_lesson_done").performClick(); rule.waitForIdle()
+      rule.onNodeWithTag("qaida_back").performClick(); rule.waitForIdle()
     }
     assertTrue("six stage-4 lessons rewarded", rewards == 6)
     rule.onNodeWithTag("lesson_s4_quiz").performScrollToSafe(); rule.onNodeWithTag("lesson_s4_quiz").performClick(); rule.waitForIdle()
@@ -190,8 +213,8 @@ class QaidaScreensTest {
     listOf("words", "endings", "fatiha", "short", "falaq").forEachIndexed { i, b ->
       rule.onNodeWithTag("lesson_s5_$b").performScrollToSafe(); rule.onNodeWithTag("lesson_s5_$b").performClick(); rule.waitForIdle()
       shot("phone_s5_0${i + 2}_$b")
-      rule.onNodeWithTag("qaida_s5_${b}_list").performScrollToNode(hasTestTag("qaida_s5_done"))
-      rule.onNodeWithTag("qaida_s5_done").performClick(); rule.waitForIdle()
+      rule.onNodeWithTag("qaida_lesson_done").performClick(); rule.waitForIdle()
+      rule.onNodeWithTag("qaida_back").performClick(); rule.waitForIdle()
     }
     assertTrue("five stage-5 lessons rewarded", rewards == 5)
     rule.onNodeWithTag("lesson_s5_fatiha").performScrollToSafe(); rule.onNodeWithTag("lesson_s5_fatiha").performClick(); rule.waitForIdle()
@@ -208,8 +231,8 @@ class QaidaScreensTest {
     listOf("fil", "maun", "kafirun", "masad").forEachIndexed { i, b ->
       rule.onNodeWithTag("lesson_s6_$b").performScrollToSafe(); rule.onNodeWithTag("lesson_s6_$b").performClick(); rule.waitForIdle()
       shot("phone_s6_0${i + 2}_$b")
-      rule.onNodeWithTag("qaida_s6_${b}_list").performScrollToNode(hasTestTag("qaida_s6_done"))
-      rule.onNodeWithTag("qaida_s6_done").performClick(); rule.waitForIdle()
+      rule.onNodeWithTag("qaida_lesson_done").performClick(); rule.waitForIdle()
+      rule.onNodeWithTag("qaida_back").performClick(); rule.waitForIdle()
     }
     assertTrue("four stage-6 lessons rewarded", rewards == 4)
     rule.onNodeWithTag("lesson_s6_cards").performScrollToSafe(); rule.onNodeWithTag("lesson_s6_cards").performClick(); rule.waitForIdle()
@@ -234,8 +257,8 @@ class QaidaScreensTest {
         rule.onNodeWithTag("qaida_s7_spot_s7_izhar_anamta").performClick(); rule.waitForIdle()
       }
       shot("phone_s7_0${i + 2}_$b")
-      rule.onNodeWithTag("qaida_s7_${b}_list").performScrollToNode(hasTestTag("qaida_s7_done"))
-      rule.onNodeWithTag("qaida_s7_done").performClick(); rule.waitForIdle()
+      rule.onNodeWithTag("qaida_lesson_done").performClick(); rule.waitForIdle()
+      rule.onNodeWithTag("qaida_back").performClick(); rule.waitForIdle()
     }
     assertTrue("six stage-7 lessons rewarded", rewards == 6)
     rule.onNodeWithTag("lesson_s7_quiz").performScrollToSafe(); rule.onNodeWithTag("lesson_s7_quiz").performClick(); rule.waitForIdle()
@@ -266,8 +289,8 @@ class QaidaScreensTest {
     rule.onNodeWithTag("lesson_juz_104").performClick(); rule.waitForIdle(); shot("phone_s8_02_humazah")
     rule.onNodeWithTag("qaida_wbw_104_1_1").performClick(); rule.waitForIdle()
     assertEquals(listOf("https://audio.qurancdn.com/wbw/104_001_001.mp3"), QaidaAudio.lastRequest!!.urls)
-    rule.onNodeWithTag("qaida_juz_104_list").performScrollToNode(hasTestTag("qaida_juz_done"))
-    rule.onNodeWithTag("qaida_juz_done").performClick(); rule.waitForIdle()
+    rule.onNodeWithTag("qaida_lesson_done").performClick(); rule.waitForIdle()
+    rule.onNodeWithTag("qaida_back").performClick(); rule.waitForIdle()
     assertTrue("surah rewarded", rewards == 1)
     rule.onNodeWithTag("qaida_stage_tab_10").performScrollToSafe(); rule.onNodeWithTag("qaida_stage_tab_10").performClick(); rule.waitForIdle()
     shot("phone_s10_01_home")
@@ -284,8 +307,8 @@ class QaidaScreensTest {
     listOf("roots", "patterns", "past", "present", "commands", "detective").forEachIndexed { i, b ->
       rule.onNodeWithTag("lesson_s11_$b").performScrollToSafe(); rule.onNodeWithTag("lesson_s11_$b").performClick(); rule.waitForIdle()
       shot("phone_s11_0${i + 2}_$b")
-      rule.onNodeWithTag("qaida_s11_${b}_list").performScrollToNode(hasTestTag("qaida_s11_done"))
-      rule.onNodeWithTag("qaida_s11_done").performClick(); rule.waitForIdle()
+      rule.onNodeWithTag("qaida_lesson_done").performClick(); rule.waitForIdle()
+      rule.onNodeWithTag("qaida_back").performClick(); rule.waitForIdle()
     }
     assertTrue("six grammar lessons rewarded", rewards == 6)
     rule.onNodeWithTag("lesson_s11_quiz").performScrollToSafe(); rule.onNodeWithTag("lesson_s11_quiz").performClick(); rule.waitForIdle()

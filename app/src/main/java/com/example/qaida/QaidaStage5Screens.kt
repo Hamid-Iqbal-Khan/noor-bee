@@ -62,12 +62,6 @@ internal fun Stage5Lesson(page: String, play: (String, String) -> Unit, onDone: 
         item {
             UrduText("یہ معانی بچوں کے لیے آسان اردو میں لکھے گئے ہیں؛ کسی مستند ترجمے اور استاد سے ملا کر پڑھیں۔", size = 11.sp, color = Quiet)
         }
-        item {
-            Button(onClick = onDone, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("qaida_s5_done"),
-                colors = ButtonDefaults.buttonColors(containerColor = Green)) {
-                UrduText("میں نے یہ سبق پڑھ لیا ✓", size = 15.sp, color = Color.White, weight = FontWeight.Bold)
-            }
-        }
     }
 }
 

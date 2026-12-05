@@ -16,6 +16,12 @@ class QaidaProgress(context: Context, profileId: Int) {
 
     fun isLessonDone(lesson: String): Boolean = prefs.getBoolean("done_$lesson", false)
     fun markLessonDone(lesson: String) = prefs.edit().putBoolean("done_$lesson", true).apply()
+    fun setLessonDone(lesson: String, on: Boolean) = prefs.edit().putBoolean("done_$lesson", on).apply()
+    /** Stars for a lesson are given once, even if its box is unticked and ticked again. */
+    fun claimReward(lesson: String): Boolean {
+        if (prefs.getBoolean("rewarded_$lesson", false) ) return false
+        prefs.edit().putBoolean("rewarded_$lesson", true).apply(); return true
+    }
 
     fun bestQuizScore(stage: Int = 1): Int = prefs.getInt(if (stage == 1) KEY_BEST else "${KEY_BEST}_s$stage", 0)
     fun recordQuizScore(score: Int, stage: Int = 1) {

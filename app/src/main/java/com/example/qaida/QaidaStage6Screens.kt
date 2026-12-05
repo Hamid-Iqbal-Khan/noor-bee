@@ -58,12 +58,6 @@ internal fun Stage6Lesson(page: String, play: (String, String) -> Unit, onDone: 
         item {
             UrduText("یہ معانی بچوں کے لیے آسان اردو میں لکھے گئے ہیں؛ کسی مستند ترجمے اور استاد سے ملا کر پڑھیں۔", size = 11.sp, color = Quiet)
         }
-        item {
-            Button(onClick = onDone, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("qaida_s6_done"),
-                colors = ButtonDefaults.buttonColors(containerColor = Green)) {
-                UrduText("میں نے یہ سبق پڑھ لیا ✓", size = 15.sp, color = Color.White, weight = FontWeight.Bold)
-            }
-        }
     }
 }
 
@@ -89,11 +83,6 @@ private fun Flashcards(play: (String, String) -> Unit, onDone: () -> Unit) {
             Spacer(Modifier.height(16.dp))
             Button(onClick = { seed = System.currentTimeMillis() }, colors = ButtonDefaults.buttonColors(containerColor = Green),
                 modifier = Modifier.testTag("qaida_cards_again")) { UrduText("نئے کارڈ", size = 15.sp, color = Color.White) }
-            Spacer(Modifier.height(8.dp))
-            Button(onClick = onDone, colors = ButtonDefaults.buttonColors(containerColor = Green),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("qaida_s6_done")) {
-                UrduText("مشق مکمل ✓", size = 15.sp, color = Color.White, weight = FontWeight.Bold)
-            }
             return@Column
         }
         val c = deck[index]

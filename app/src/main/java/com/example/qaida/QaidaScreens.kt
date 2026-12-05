@@ -221,7 +221,9 @@ fun QaidaScreen(
               inLesson {
                 when (page) {
                     "letters" -> LettersLesson(progress, play) {
-                        markDone(QaidaProgress.LESSON_LETTERS); onEarnRewards(5, 20, "Qaida: 29 letters")
+                        markDone(QaidaProgress.LESSON_LETTERS)
+                        if (progress.claimReward(QaidaProgress.LESSON_LETTERS)) onEarnRewards(5, 20, "Qaida: 29 letters")
+                        refresh++
                     }
                     "sounds" -> SoundsLesson(play) {
                         markDone(QaidaProgress.LESSON_SOUNDS); onEarnRewards(5, 20, "Qaida: sound pairs")
@@ -363,6 +365,32 @@ fun QaidaScreen(
                     }
                 }
               }
+            }
+            // standard end-of-lesson bar: mark done · previous · next (not on the lesson list or a quiz)
+            val lessonKey = qaidaLessonKey(page)
+            if (lessonKey != null) {
+                val order = remember(page) { qaidaStagePages(qaidaStageOf(page)) }
+                val at = order.indexOf(page)
+                val next = order.getOrNull(at + 1)
+                com.example.ui.LessonFooter(
+                    done = refresh >= 0 && progress.isLessonDone(lessonKey),
+                    onDoneChange = { on ->
+                        if (on) {
+                            markDone(lessonKey)
+                            if (progress.claimReward(lessonKey)) onEarnRewards(5, 20, "Qaida: " + tr(title))
+                        } else progress.setLessonDone(lessonKey, false)
+                        refresh++
+                    },
+                    hasPrev = at > 0,
+                    onPrev = { order.getOrNull(at - 1)?.let { page = it; refresh++ } },
+                    onNext = { if (next != null) { page = next; refresh++ } else { page = "home"; refresh++ } },
+                    markLabel = "یہ سبق مکمل کریں",
+                    doneLabel = "سبق مکمل ✓",
+                    prevLabel = "پچھلا",
+                    nextLabel = if (next == null) "فہرست" else if (qaidaLessonKey(next) == null) "مشق" else "اگلا",
+                    tagPrefix = "qaida_lesson",
+                    text = { t, c, sz -> UrduText(t, size = sz, color = c, weight = FontWeight.Bold) },
+                )
             }
         }
     }
@@ -833,12 +861,6 @@ private fun SoundsLesson(play: (String, String) -> Unit, onDone: () -> Unit) {
                 }
             }
         }
-        item {
-            Button(onClick = onDone, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("qaida_sounds_done"),
-                colors = ButtonDefaults.buttonColors(containerColor = Green)) {
-                UrduText("میں نے سب سن لیا ✓", size = 15.sp, color = Color.White, weight = FontWeight.Bold)
-            }
-        }
     }
 }
 
@@ -880,12 +902,6 @@ private fun HarakatLesson(play: (String, String) -> Unit, onDone: () -> Unit) {
                 }
             }
         } }
-        item {
-            Button(onClick = onDone, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("qaida_harakat_done"),
-                colors = ButtonDefaults.buttonColors(containerColor = Green)) {
-                UrduText("میں نے پوری تختی پڑھ لی ✓", size = 15.sp, color = Color.White, weight = FontWeight.Bold)
-            }
-        }
     }
 }
 
@@ -971,4 +987,49 @@ internal fun quizLine(best: Int, stage: Int?): String {
     val st = stage?.let { " ${urduDigit(it)}" } ?: ""
     return if (best > 0) tx("بہترین نتیجہ: $best/10  ·  ۸ درست پر مرحلہ$st مکمل", "Best score: $best/10  ·  8 correct completes the stage")
     else tx("۱۰ سوال  ·  ۸ درست پر مرحلہ$st مکمل", "10 questions  ·  8 correct completes the stage")
+}
+
+
+/** The progress key of a lesson page, or null for the lesson list and quizzes. */
+internal fun qaidaLessonKey(page: String): String? = when {
+    page == "letters" -> QaidaProgress.LESSON_LETTERS
+    page == "sounds" -> QaidaProgress.LESSON_SOUNDS
+    page == "harakat" -> QaidaProgress.LESSON_HARAKAT
+    page.startsWith("j_") -> page.removePrefix("j_").toIntOrNull()?.let { QaidaJuzAmma.lessonKey(it) }
+    else -> mapOf(
+        "s2_joining" to QaidaProgress.S2_JOINING, "s2_muqattaat" to QaidaProgress.S2_MUQATTAAT, "s2_tanween" to QaidaProgress.S2_TANWEEN,
+        "s2_khara" to QaidaProgress.S2_KHARA, "s2_madd" to QaidaProgress.S2_MADD, "s2_jazm" to QaidaProgress.S2_JAZM,
+        "s3_tashdeed" to QaidaProgress.S3_TASHDEED, "s3_ghunna" to QaidaProgress.S3_GHUNNA, "s3_madd" to QaidaProgress.S3_MADD,
+        "s3_shamsi" to QaidaProgress.S3_SHAMSI, "s3_fatiha" to QaidaProgress.S3_FATIHA, "s3_ikhlas" to QaidaProgress.S3_IKHLAS,
+        "s4_stop" to QaidaProgress.S4_STOP, "s4_signs" to QaidaProgress.S4_SIGNS, "s4_qalqalah" to QaidaProgress.S4_QALQALAH,
+        "s4_kawthar" to QaidaProgress.S4_KAWTHAR, "s4_falaq" to QaidaProgress.S4_FALAQ, "s4_nas" to QaidaProgress.S4_NAS,
+        "s5_words" to QaidaProgress.S5_WORDS, "s5_endings" to QaidaProgress.S5_ENDINGS, "s5_fatiha" to QaidaProgress.S5_FATIHA,
+        "s5_short" to QaidaProgress.S5_SHORT, "s5_falaq" to QaidaProgress.S5_FALAQ,
+        "s6_fil" to QaidaProgress.S6_FIL, "s6_maun" to QaidaProgress.S6_MAUN, "s6_kafirun" to QaidaProgress.S6_KAFIRUN,
+        "s6_masad" to QaidaProgress.S6_MASAD, "s6_cards" to QaidaProgress.S6_CARDS,
+        "s7_izhar" to QaidaProgress.S7_IZHAR, "s7_idgham" to QaidaProgress.S7_IDGHAM, "s7_iqlab" to QaidaProgress.S7_IQLAB,
+        "s7_ikhfa" to QaidaProgress.S7_IKHFA, "s7_meem" to QaidaProgress.S7_MEEM, "s7_spot" to QaidaProgress.S7_SPOT,
+        "s11_roots" to QaidaProgress.S11_ROOTS, "s11_patterns" to QaidaProgress.S11_PATTERNS, "s11_past" to QaidaProgress.S11_PAST,
+        "s11_present" to QaidaProgress.S11_PRESENT, "s11_commands" to QaidaProgress.S11_COMMANDS, "s11_detective" to QaidaProgress.S11_DETECTIVE,
+    )[page]
+}
+
+internal fun qaidaStageOf(page: String): Int = when {
+    page in setOf("letters", "sounds", "harakat", "quiz") -> 1
+    page.startsWith("j_") -> QaidaJuzAmma.groupOf(page.removePrefix("j_").toInt()).stage
+    page.startsWith("jq_") -> page.removePrefix("jq_").toInt()
+    else -> page.substringBefore('_').removePrefix("s").toIntOrNull() ?: 1
+}
+
+/** Every page of a stage in the order the lesson list shows them, ending with its practice quiz. */
+internal fun qaidaStagePages(stage: Int): List<String> = when (stage) {
+    1 -> listOf("letters", "sounds", "harakat", "quiz")
+    2 -> listOf("joining", "muqattaat", "tanween", "khara", "madd", "jazm", "quiz").map { "s2_$it" }
+    3 -> listOf("tashdeed", "ghunna", "madd", "shamsi", "fatiha", "ikhlas", "quiz").map { "s3_$it" }
+    4 -> listOf("stop", "signs", "qalqalah", "kawthar", "falaq", "nas", "quiz").map { "s4_$it" }
+    5 -> listOf("words", "endings", "fatiha", "short", "falaq", "quiz").map { "s5_$it" }
+    6 -> listOf("fil", "maun", "kafirun", "masad", "cards", "quiz").map { "s6_$it" }
+    7 -> listOf("izhar", "idgham", "iqlab", "ikhfa", "meem", "spot", "quiz").map { "s7_$it" }
+    11 -> listOf("roots", "patterns", "past", "present", "commands", "detective", "quiz").map { "s11_$it" }
+    else -> QaidaJuzAmma.group(stage).surahs.map { "j_$it" } + "jq_$stage"
 }

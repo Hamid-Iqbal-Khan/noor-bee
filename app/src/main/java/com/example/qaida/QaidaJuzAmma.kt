@@ -105,12 +105,6 @@ internal fun JuzAmmaLesson(surah: QaidaStage5.WbwSurah, play: (String, String) -
             UrduText("قرآن کا متن: معیاری (تنزیل) متن، انڈو پاک طرز کے نشانات کے ساتھ۔ معانی بچوں کے لیے آسان اردو میں ہیں؛ استاد اور کسی مستند ترجمے سے ملا کر پڑھیں۔",
                 size = 11.sp, color = Quiet)
         }
-        item {
-            Button(onClick = onDone, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("qaida_juz_done"),
-                colors = ButtonDefaults.buttonColors(containerColor = Green)) {
-                UrduText("میں نے یہ سورت پڑھ لی ✓", size = 15.sp, color = Color.White, weight = FontWeight.Bold)
-            }
-        }
     }
 }
 

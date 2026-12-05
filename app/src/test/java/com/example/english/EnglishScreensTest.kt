@@ -58,8 +58,8 @@ class EnglishScreensTest {
     lessons.forEachIndexed { n, l ->
       shot("stage${stage}_${l.id}")
       // Previous is off on the first lesson, on afterwards
-      if (n == 0) rule.onNodeWithTag("english_prev_lesson").assertIsNotEnabled()
-      else rule.onNodeWithTag("english_prev_lesson").assertIsEnabled()
+      if (n == 0) rule.onNodeWithTag("english_lesson_prev").assertIsNotEnabled()
+      else rule.onNodeWithTag("english_lesson_prev").assertIsEnabled()
       if (l.kind == LessonKind.CARDS) {
         repeat(15) {
           rule.onNodeWithTag("english_card").performClick(); rule.waitForIdle()
@@ -72,9 +72,9 @@ class EnglishScreensTest {
         while (i < 200) { try { list.performScrollToIndex(i) } catch (_: Throwable) { break }; rule.waitForIdle(); i++ }
       }
       // one checkbox for the whole lesson
-      rule.onNodeWithTag("english_lesson_done_box").assertIsOff().performClick(); rule.waitForIdle()
-      rule.onNodeWithTag("english_lesson_done_box").assertIsOn()
-      rule.onNodeWithTag("english_next_lesson").performClick(); rule.waitForIdle()
+      rule.onNodeWithTag("english_lesson_done").assertIsOff().performClick(); rule.waitForIdle()
+      rule.onNodeWithTag("english_lesson_done").assertIsOn()
+      rule.onNodeWithTag("english_lesson_next").performClick(); rule.waitForIdle()
     }
     // Next on the last lesson opens the level practice
     repeat(10) {

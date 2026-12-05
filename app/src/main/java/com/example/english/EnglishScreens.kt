@@ -282,32 +282,6 @@ private fun LessonCard(tag: String, number: Int, title: String, subtitle: String
 // ---------------------------------------------------------------------------------------------------
 // Lessons
 // ---------------------------------------------------------------------------------------------------
-/** Standard lesson footer: Previous · this lesson's checkbox · Next. */
-@Composable
-private fun LessonNavBar(done: Boolean, onDoneChange: (Boolean) -> Unit, hasPrev: Boolean, onPrev: () -> Unit, nextLabel: String, onNext: () -> Unit) {
-    Surface(color = Color.White, shadowElevation = 8.dp) {
-        Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(onClick = onPrev, enabled = hasPrev, border = BorderStroke(1.dp, if (hasPrev) Green else Edge),
-                contentPadding = PaddingValues(horizontal = 8.dp),
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("english_prev_lesson")) {
-                T("‹ Previous", color = if (hasPrev) Green else Quiet, weight = FontWeight.Bold, size = 14.sp)
-            }
-            Row(Modifier.padding(horizontal = 4.dp).clickable { onDoneChange(!done) }.testTag("english_lesson_done"),
-                verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = done, onCheckedChange = onDoneChange,
-                    colors = CheckboxDefaults.colors(checkedColor = Green, uncheckedColor = Quiet, checkmarkColor = Color.White),
-                    modifier = Modifier.testTag("english_lesson_done_box"))
-                T("Done", size = 14.sp, color = if (done) Green else Quiet, weight = FontWeight.Bold)
-            }
-            Button(onClick = onNext, colors = ButtonDefaults.buttonColors(containerColor = Green), contentPadding = PaddingValues(horizontal = 8.dp),
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("english_next_lesson")) {
-                T("$nextLabel ›", color = Color.White, weight = FontWeight.Bold, size = 14.sp, align = TextAlign.Center)
-            }
-        }
-    }
-}
-
 @Composable
 private fun LessonScreen(l: EnLesson, progress: EnglishProgress, speakIn: (String) -> Unit, done: Boolean, onDoneChange: (Boolean) -> Unit,
                          prev: EnLesson?, next: EnLesson?, onGo: (String) -> Unit) {
@@ -328,8 +302,9 @@ private fun LessonScreen(l: EnLesson, progress: EnglishProgress, speakIn: (Strin
                 LessonBody(l, progress, speak)
             }
         }
-        LessonNavBar(done, setDone, hasPrev = prev != null, onPrev = { prev?.let { onGo(it.id) } },
-            nextLabel = if (next != null) "Next" else "Practice", onNext = { onGo(next?.id ?: "quiz") })
+        com.example.ui.LessonFooter(done, setDone, hasPrev = prev != null, onPrev = { prev?.let { onGo(it.id) } },
+            onNext = { onGo(next?.id ?: "quiz") }, nextLabel = if (next != null) "Next" else "Practice",
+            tagPrefix = "english_lesson")
     }
 }
 

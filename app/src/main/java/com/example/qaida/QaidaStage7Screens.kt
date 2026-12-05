@@ -77,12 +77,6 @@ internal fun Stage7Lesson(page: String, play: (String, String) -> Unit, onDone: 
             "s7_meem" -> meem(play)
             "s7_spot" -> spot(play, revealed) { revealed = revealed + it }
         }
-        item {
-            Button(onClick = onDone, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("qaida_s7_done"),
-                colors = ButtonDefaults.buttonColors(containerColor = Green)) {
-                UrduText("میں نے یہ سبق پڑھ لیا ✓", size = 15.sp, color = Color.White, weight = FontWeight.Bold)
-            }
-        }
     }
 }
 

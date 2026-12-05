@@ -64,12 +64,6 @@ internal fun Stage11Lesson(page: String, play: (String, String) -> Unit, onDone:
         item {
             UrduText("یہ گرامر بچوں کے لیے آسان کر کے لکھی گئی ہے؛ تفصیل استاد سے سیکھیں۔", size = 11.sp, color = Quiet)
         }
-        item {
-            Button(onClick = onDone, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("qaida_s11_done"),
-                colors = ButtonDefaults.buttonColors(containerColor = Green)) {
-                UrduText("میں نے یہ سبق پڑھ لیا ✓", size = 15.sp, color = Color.White, weight = FontWeight.Bold)
-            }
-        }
     }
 }
 

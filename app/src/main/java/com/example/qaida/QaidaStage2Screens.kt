@@ -57,12 +57,6 @@ internal fun Stage2Lesson(page: String, play: (String, String) -> Unit, onDone: 
                 "جزم والا حرف ساکن ہوتا ہے — اس پر کوئی حرکت نہیں۔ اسے اکیلا نہ پڑھیں، پچھلے حرف کے ساتھ ملا کر پڑھیں۔ ہجے: الف زبر اَ، با جزم — اَبْ۔",
                 QaidaStage2.jazmWords)
         }
-        item {
-            Button(onClick = onDone, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("qaida_s2_done"),
-                colors = ButtonDefaults.buttonColors(containerColor = Green)) {
-                UrduText("میں نے یہ تختی پڑھ لی ✓", size = 15.sp, color = Color.White, weight = FontWeight.Bold)
-            }
-        }
     }
 }
 
