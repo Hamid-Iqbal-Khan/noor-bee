@@ -32,14 +32,25 @@ def main(src):
     art = Image.open(src).convert("RGBA")
     # flatten onto white (Play shows the icon on a white tile)
     base = Image.new("RGBA", art.size, "white"); base.alpha_composite(art); art = base
+    # trim the wide white margin around the artwork so it fills the icon like on the Play Store
+    from PIL import ImageChops
+    diff = ImageChops.difference(art.convert("RGB"), Image.new("RGB", art.size, "white"))
+    box = diff.convert("L").point(lambda v: 255 if v > 18 else 0).getbbox()
+    if box:
+        cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+        side = max(box[2] - box[0], box[3] - box[1]) * 1.06
+        crop = (int(cx - side / 2), int(cy - side / 2), int(cx + side / 2), int(cy + side / 2))
+        tile = Image.new("RGBA", (int(side), int(side)), "white")
+        tile.alpha_composite(art.crop(crop).convert("RGBA") if all(c >= 0 for c in crop[:2]) and crop[2] <= art.width and crop[3] <= art.height else art.crop(crop))
+        art = tile.resize((512, 512), Image.LANCZOS)
     for name, k in DENS.items():
         d = RES / f"mipmap-{name}"; d.mkdir(parents=True, exist_ok=True)
         legacy = int(48 * k)
         sq = art.resize((legacy, legacy), Image.LANCZOS)
         rounded(sq, 0.18).save(d / "ic_launcher.png")
         circle(sq).save(d / "ic_launcher_round.png")
-        # adaptive foreground: 108dp canvas, artwork in the 72dp-wide visible circle area
-        fg_size = int(108 * k); inner = int(72 * k)
+        # adaptive foreground: 108dp canvas, artwork fits inside the round mask (66dp safe zone)
+        fg_size = int(108 * k); inner = int(66 * k)
         fg = Image.new("RGBA", (fg_size, fg_size), (0, 0, 0, 0))
         a = art.resize((inner, inner), Image.LANCZOS)
         o = (fg_size - inner) // 2
