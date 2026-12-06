@@ -213,13 +213,13 @@ fun ChildSetupScreen(
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         (3..10).forEach { selectableAge ->
                             val isSelected = age == selectableAge
                             Box(
                                 modifier = Modifier
-                                    .size(36.dp)
+                                    .weight(1f).aspectRatio(1f)
                                     .clip(CircleShape)
                                     .background(
                                         if (isSelected) LightBlueGrey else BadgeGrey
@@ -243,49 +243,6 @@ fun ChildSetupScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(20.dp))
-
-                    // Level selection
-                    Text(
-                        text = "Select Level: Level $level",
-                        fontWeight = FontWeight.Bold,
-                        color = DeepNavy,
-                        modifier = Modifier.align(Alignment.Start)
-                    )
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        (1..6).forEach { selectableLevel ->
-                            val isSelected = level == selectableLevel
-                            Box(
-                                modifier = Modifier
-                                    .size(42.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (isSelected) LightBlueGrey else BadgeGrey
-                                    )
-                                    .border(
-                                        width = 1.dp,
-                                        color = if (isSelected) MinimalBlue else Color.Transparent,
-                                        shape = CircleShape
-                                    )
-                                    .clickable { level = selectableLevel }
-                                    .testTag("level_option_$selectableLevel"),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = "$selectableLevel",
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isSelected) DeepNavy else SlateGrey,
-                                    fontSize = 15.sp
-                                )
-                            }
-                        }
-                    }
                 }
             }
 

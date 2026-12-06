@@ -104,12 +104,12 @@ jobs:
           KEYSTORE_PATH="$RUNNER_TEMP/upload.jks" gradle :app:bundleRelease 2>&1 | tee bundle.log | grep -E "BUILD|FAILED|What went wrong|Keystore|keystore|password|alias|^e: " | head -30
           rm -f "$RUNNER_TEMP/upload.jks"
           set -e
-          mkdir -p out && cp app/build/outputs/bundle/release/app-release.aab "out/Norby-${{ steps.meta.outputs.version }}-play.aab"
+          mkdir -p out && cp app/build/outputs/bundle/release/app-release.aab "out/NoorBee-${{ steps.meta.outputs.version }}-play.aab"
       - name: Collect outputs
         if: always()
         run: |
           mkdir -p out
-          cp app/build/outputs/apk/debug/app-debug.apk "out/Norby-${{ steps.meta.outputs.version }}.apk" || true
+          cp app/build/outputs/apk/debug/app-debug.apk "out/NoorBee-${{ steps.meta.outputs.version }}.apk" || true
           zip -qr out/reports.zip build.log test.log lint.log bundle.log audio-report.txt voa-report.txt VoaData.generated.kt app/build/reports app/build/test-results app/src/test/screenshots app/build/outputs/roborazzi app/build/outputs/roborazzi 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         if: always()
@@ -146,7 +146,7 @@ jobs:
           SHA=${{ needs.build.outputs.sha }}
           zip -qr out/emulator.zip emu 2>/dev/null || true
           VER=${{ needs.build.outputs.version }}
-          TAG="norby-$VER"
+          TAG="noorbee-$VER"
           gh release create "$TAG" out/* --target "${{ github.sha }}" --prerelease \
-            --title "Norby $VER (test build, $SHA)" \
-            --notes "Norby $VER test APK (installs as 'Noor Bee (Test)'), plus CI reports. Signed with the fixed test key; not for Google Play. Download Norby-$VER.apk on the phone and open it."
+            --title "NoorBee $VER (test build, $SHA)" \
+            --notes "NoorBee $VER test APK (installs as 'Noor Bee'), plus CI reports. Signed with the fixed test key; not for Google Play. Download NoorBee-$VER.apk on the phone and open it."
