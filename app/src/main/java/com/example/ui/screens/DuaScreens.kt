@@ -49,6 +49,49 @@ data class SupplicationItem(
     val cardColor: Color
 )
 
+
+/** Where each dua comes from, shown under its meaning. Quran = ayah reference; otherwise the hadith collections. */
+val duaSources: Map<String, String> = mapOf(
+    "first_kalima" to "Words of Tawhid: Quran 47:19 and 48:29",
+    "second_kalima" to "From the Tashahhud: Sahih Muslim",
+    "before_eating" to "Sahih al-Bukhari, Sahih Muslim; if forgotten: Abu Dawud, Tirmidhi",
+    "after_eating" to "Sunan Abu Dawud, Jami' at-Tirmidhi",
+    "before_sleeping" to "Sahih al-Bukhari",
+    "waking_up" to "Sahih al-Bukhari",
+    "entering_home" to "Sunan Abu Dawud",
+    "leaving_home" to "Sunan Abu Dawud, Jami' at-Tirmidhi",
+    "drinking_milk" to "Sunan Abu Dawud, Jami' at-Tirmidhi",
+    "putting_clothes" to "Sunan Abu Dawud, Jami' at-Tirmidhi",
+    "parents_dua" to "Quran 17:24",
+    "seeking_knowledge" to "Quran 20:114",
+    "entering_mosque" to "Sahih Muslim",
+    "leaving_mosque" to "Sahih Muslim",
+    "sneezing_manners" to "Sahih al-Bukhari",
+    "protection_harm" to "Sunan Abu Dawud, Jami' at-Tirmidhi",
+    "master_dua" to "Quran 2:201",
+    "forgiveness_parents" to "Quran 14:41",
+    "trust_and_courage" to "Quran 9:129",
+    "patience_ease" to "Quran 20:25–26",
+    "steadfast_heart" to "Jami' at-Tirmidhi",
+    "gratitude_thanks" to "Quran 27:19 (part of the ayah)",
+    "moses_speech" to "Quran 20:25–28",
+    "beneficial_knowledge" to "Sunan Ibn Majah",
+    "protection_lazy" to "Sahih al-Bukhari, Sahih Muslim",
+    "light_paths" to "Sahih al-Bukhari, Sahih Muslim",
+)
+
+/** Quranic duas are played as real recitation (Mishary Alafasy, whole ayat), never by the phone voice. */
+val duaAyahs: Map<String, List<Pair<Int, Int>>> = mapOf(
+    "parents_dua" to listOf(17 to 24),
+    "seeking_knowledge" to listOf(20 to 114),
+    "master_dua" to listOf(2 to 201),
+    "forgiveness_parents" to listOf(14 to 41),
+    "trust_and_courage" to listOf(9 to 129),
+    "patience_ease" to listOf(20 to 25, 20 to 26),
+    "moses_speech" to listOf(20 to 25, 20 to 26, 20 to 27, 20 to 28),
+    "gratitude_thanks" to listOf(27 to 19),
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DuaScreens(
@@ -58,6 +101,15 @@ fun DuaScreens(
     onSoundTrigger: (String) -> Unit
 ) {
     val isArabicLanguage = remember(profile.currentLanguage) { profile.currentLanguage == "Arabic" }
+    val duaContext = androidx.compose.ui.platform.LocalContext.current
+    val recitation = remember { com.example.qaida.QaidaAudio(duaContext) }
+    DisposableEffect(Unit) { onDispose { recitation.release() } }
+    // Quranic duas: real recitation only (no robot voice for the Quran). Other duas: the app's voice for now.
+    val recite: (SupplicationItem) -> Unit = { item ->
+        val ayahs = duaAyahs[item.id]
+        if (ayahs != null) recitation.play("dua_${item.id}", ayahs.map { (s, a) -> com.example.qaida.QuranAudio.ayahUrl(s, a) }, "") { }
+        else onSoundTrigger("text:arabic:${item.arabic}")
+    }
     val lessonAge = remember(profile.age) { profile.age.coerceIn(3, 8) }
     var selectedAgeFilter by remember(lessonAge) { mutableStateOf(lessonAge) }
 
@@ -67,14 +119,14 @@ fun DuaScreens(
             3 -> listOf(
                 SupplicationItem(
                     id = "first_kalima",
-                    title = "First Kalima: Tayyabah ☝️",
+                    title = "First Kalima: Tayyibah ☝️",
                     arabTitle = "الكلمة الأولى: الطيبة ☝️",
                     emoji = "☝️",
                     arabic = "لَا إِلٰهَ إِلَّا اللّٰهُ مُحَمَّدٌ رَسُولُ اللّٰهِ",
                     transliteration = "La ilaha illallahu Muhammadur Rasulullah",
                     english = "There is no god but Allah, and Muhammad is the Messenger of Allah",
-                    tip = "Say this with your index finger pointed high! Key to Jannah! 🔑✨",
-                    arabTip = "قل هذا مع رفع إصبعك السبابة عالياً! مفتاح الجنة! 🔑✨",
+                    tip = "The best words: there is no god but Allah. Say it with love every day! ✨",
+                    arabTip = "أفضل الكلام: لا إله إلا الله. قلها كل يوم بمحبة! ✨",
                     accentColor = Color(0xFF4CAF50), // Islamic Green
                     cardColor = Color(0xFFE8F5E9)
                 ),
@@ -99,8 +151,8 @@ fun DuaScreens(
                     arabic = "بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ",
                     transliteration = "Bismillahir Rahmanir Rahim",
                     english = "In the name of Allah, the Most Gracious, the Most Merciful",
-                    tip = "Say this before we eat our yummy honey and fruits! 🍎",
-                    arabTip = "نقول هذا قبل أن نأكل العسل والفواكه اللذيذة! 🍎",
+                    tip = "Say Bismillah before we eat! If you forget, say: Bismillahi awwalahu wa akhirahu 🍎",
+                    arabTip = "نقول بسم الله قبل الأكل، وإذا نسينا نقول: بسم الله أوله وآخره 🍎",
                     accentColor = Color(0xFFFFB300), // Amber Gold
                     cardColor = Color(0xFFFFFDF0)
                 ),
@@ -109,9 +161,9 @@ fun DuaScreens(
                     title = "After Eating 🍉",
                     arabTitle = "بعد الطعام 🍉",
                     emoji = "🍉",
-                    arabic = "الْحَمْدُ لِلَّهِ الَّذِي أَطْعَمَنَا وَسَقَانَا وَجَعَلَنَا مُسْلِمِينَ",
-                    transliteration = "Alhamdu lillahil-ladhi at'amana wa saqana wa ja'alana muslimin",
-                    english = "Praise be to Allah who has fed us and given us drink, and made us Muslims",
+                    arabic = "الْحَمْدُ لِلَّهِ الَّذِي أَطْعَمَنِي هٰذَا وَرَزَقَنِيهِ مِنْ غَيْرِ حَوْلٍ مِنِّي وَلَا قُوَّةٍ",
+                    transliteration = "Alhamdu lillahil-ladhi at'amani hadha wa razaqanihi min ghayri hawlin minni wa la quwwah",
+                    english = "Praise be to Allah who fed me this and provided it for me, without any power or strength from me",
                     tip = "Thank Allah for the sweet juices and delicious food! 🤲",
                     arabTip = "نشكر الله على العصائر اللذيذة والطعام الرائع والجميل! 🤲",
                     accentColor = Color(0xFF4CAF50), // Lime Green
@@ -166,8 +218,8 @@ fun DuaScreens(
                     arabic = "بِسْمِ اللَّهِ تَوَكَّلْتُ عَلَى اللَّهِ لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ",
                     transliteration = "Bismillahi tawakkaltu 'alallah la hawla wa la quwwata illa billah",
                     english = "In the name of Allah, I place my trust in Allah; there is no power or might except with Allah",
-                    tip = "Say this as we step outside! An angel will protect you all day! 🗺️✨",
-                    arabTip = "قل هذا عندما تخطو للخارج! سيحميك ملاك طوال اليوم! 🗺️✨",
+                    tip = "Say this as you step outside. Allah will guide you, take care of you and protect you! 🗺️✨",
+                    arabTip = "قلها عندما تخرج من البيت، فيهديك الله ويكفيك ويحفظك! 🗺️✨",
                     accentColor = Color(0xFFFF5722), // Vibrant Orange
                     cardColor = Color(0xFFFBE9E7)
                 ),
@@ -191,7 +243,7 @@ fun DuaScreens(
                     emoji = "👕",
                     arabic = "الْحَمْدُ لِلَّهِ الَّذِي كَسَانِي هَذَا الثَّوْبَ وَرَزَقَنِيهِ مِنْ غَيْرِ حَوْلٍ مِنِّي وَلَا قُوَّةٍ",
                     transliteration = "Alhamdu lillahil-ladhi kasani hadha-thawba wa razaqanihi min ghayri hawlin minni wa la quwwatin",
-                    english = "Praise be to Allah who clothed me with this and provided it without any effort or power on my part",
+                    english = "Praise be to Allah who clothed me with this garment and provided it for me, without any power or strength from me",
                     tip = "Thank Allah for our colorful, soft, and cozy outfits! 🎨👕",
                     arabTip = "نشكر الله على ملابسنا الملونة والناعمة والجميلة! 🎨👕",
                     accentColor = Color(0xFF795548), // Warm Brown
@@ -220,8 +272,8 @@ fun DuaScreens(
                     arabic = "رَبِّ زِدْنِي عِلْمًا",
                     transliteration = "Rabbi zidni 'ilman",
                     english = "O my Lord! Increase me in knowledge",
-                    tip = "Noor Bee loves this! It makes our brain super smart! 🧠💡",
-                    arabTip = "نورا النحلة تحب هذا الدعاء! إنه يجعل عقولنا ذكية جداً! 🧠💡",
+                    tip = "Ask Allah to teach you more and more every day! 🧠💡",
+                    arabTip = "اسأل الله أن يزيدك علماً كل يوم! 🧠💡",
                     accentColor = Color(0xFF9C27B0), // Purple Power
                     cardColor = Color(0xFFFCF0FF)
                 ),
@@ -259,8 +311,8 @@ fun DuaScreens(
                     arabic = "الْحَمْدُ لِلَّهِ",
                     transliteration = "Alhamdulillah",
                     english = "Praise be to Allah",
-                    tip = "Praise Allah when you sneeze! Your friend should reply: Yarhamukallah! 🤧❤️",
-                    arabTip = "احمد الله عندما تعطس! وينبغي لصديقك أن يقول لك: يرحمك الله! 🤧❤️",
+                    tip = "Say Alhamdulillah when you sneeze. Your friend replies: Yarhamukallah. Then you answer: Yahdikumullahu wa yuslihu balakum! 🤧❤️",
+                    arabTip = "قل الحمد لله إذا عطست، ويرد صديقك: يرحمك الله، ثم تقول: يهديكم الله ويصلح بالكم! 🤧❤️",
                     accentColor = Color(0xFFFF9800), // Orange
                     cardColor = Color(0xFFFFF3E0)
                 ),
@@ -272,8 +324,8 @@ fun DuaScreens(
                     arabic = "بِسْمِ اللَّهِ الَّذِي لَا يَضُرُّ مَعَ اسْمِهِ شَيْءٌ فِي الْأَرْضِ وَلَا فِي السَّمَاءِ وَهُوَ السَّمِيعُ الْعَلِيمُ",
                     transliteration = "Bismillahil-ladhi la yadurru ma'as-mihi shay'un fil-ardi wa la fis-sama'i wa Huwas-Sami'ul-'Alim",
                     english = "In the name of Allah, by whose name nothing can cause harm on Earth or in Heaven, and He is the All-Hearing, All-Knowing",
-                    tip = "Your powerful morning & evening protective shield made of sweet light! 🌟🐝",
-                    arabTip = "درع الحماية الصباحي والمسائي القوي المصنوع من النور اللطيف! 🌟🐝",
+                    tip = "Say it 3 times every morning and evening for Allah's protection! 🌟🐝",
+                    arabTip = "قلها ثلاث مرات كل صباح ومساء ليحفظك الله! 🌟🐝",
                     accentColor = Color(0xFF3F51B5), // Indigo
                     cardColor = Color(0xFFE8EAF6)
                 )
@@ -348,7 +400,7 @@ fun DuaScreens(
                 ),
                 SupplicationItem(
                     id = "gratitude_thanks",
-                    title = "Gratitude & Thanks 🌟",
+                    title = "Gratitude & Thanks (Quran 27:19) 🌟",
                     arabTitle = "الشكر والامتنان للنعم 🌟",
                     emoji = "🌟",
                     arabic = "رَبِّ أَوْزِعْنِي أَنْ أَشْكُرَ نِعْمَتَكَ الَّتِي أَنْعَمْتَ عَلَيَّ",
@@ -361,8 +413,8 @@ fun DuaScreens(
                 ),
                 SupplicationItem(
                     id = "moses_speech",
-                    title = "Confidence & Ease 🎤",
-                    arabTitle = "دعاء تيسير الكلام والشجاعة 🎤",
+                    title = "Dua of Prophet Musa (AS) 🎤",
+                    arabTitle = "دعاء موسى عليه السلام 🎤",
                     emoji = "🎤",
                     arabic = "رَبِّ اشْرَحْ لِي صَدْرِي وَيَسِّرْ لِي أَمْرِي وَاحْلُلْ عُقْدَةً مِنْ لِسَانِي يَفْقَهُوا قَوْلِي",
                     transliteration = "Rabbi-shrah li sadri wa yassir li amri wa-hlul 'uqdatan min lisani yafqahu qawli",
@@ -735,7 +787,7 @@ fun DuaScreens(
                                         modifier = Modifier
                                             .size(48.dp) // Minimum touch target size
                                             .clickable {
-                                                onSoundTrigger("text:arabic:${item.arabic}")
+                                                recite(item)
                                             }
                                             .testTag("speaker_list_button_${item.id}"),
                                         contentAlignment = Alignment.Center
@@ -851,7 +903,7 @@ fun DuaScreens(
                                     .fillMaxWidth()
                                     .then(
                                         if (item.id != "first_kalima") {
-                                            Modifier.clickable { onSoundTrigger("text:arabic:${item.arabic}") }
+                                            Modifier.clickable { recite(item) }
                                         } else {
                                             Modifier
                                         }
@@ -953,6 +1005,16 @@ fun DuaScreens(
                                 }
                             }
 
+                            duaSources[item.id]?.let { src ->
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = "📖 Source: $src" + if (duaAyahs.containsKey(item.id)) " · recited by Mishary Alafasy" else "",
+                                    fontSize = 11.sp,
+                                    color = SlateGrey,
+                                    modifier = Modifier.fillMaxWidth().testTag("dua_source")
+                                )
+                            }
+
                             Spacer(modifier = Modifier.height(14.dp))
 
                             // ADORABLE TIP FROM MASCOT
@@ -984,7 +1046,7 @@ fun DuaScreens(
                                 ) {
                                     // Recite Arabic Audio Button
                                     Button(
-                                        onClick = { onSoundTrigger("text:arabic:${item.arabic}") },
+                                        onClick = { recite(item) },
                                         modifier = Modifier
                                             .weight(1f)
                                             .height(52.dp)
@@ -1146,9 +1208,9 @@ fun generateQuizQuestionsForAge(age: Int): List<DuaQuizQuestion> {
                 id = "sleeping_dua_q",
                 questionText = "What is the cozy Dua you repeat before sleeping? 🛌",
                 questionTextAr = "ما هو الدعاء الدافئ الذي تردده رغبة في نوم هادئ؟ 🛌",
-                options = listOf("Bismika Allahumma amutu wa ahya", "Alhamdu lillahil-ladhi at'amana...", "Bismillah"),
+                options = listOf("Bismika Allahumma amutu wa ahya", "Alhamdu lillahil-ladhi at'amani hadha...", "Bismillah"),
                 correctAnswer = "Bismika Allahumma amutu wa ahya",
-                optionsAr = listOf("باسمك اللهم أموت وأحيا", "الحمد لله الذي أطعمنا...", "بسم الله"),
+                optionsAr = listOf("باسمك اللهم أموت وأحيا", "الحمد لله الذي أطعمني هذا...", "بسم الله"),
                 correctAnswerAr = "باسمك اللهم أموت وأحيا",
                 infoTip = "It means: In Your name, O Allah, I die and I live.",
                 infoTipAr = "تعني: باسمك اللهم أموت وأحيا لرؤية أحلام سعيدة.",
@@ -1182,14 +1244,14 @@ fun generateQuizQuestionsForAge(age: Int): List<DuaQuizQuestion> {
             ),
             DuaQuizQuestion(
                 id = "leaving_home_q",
-                questionText = "What do we say when leaving the home to be protected by angels? 🚪",
+                questionText = "What do we say when leaving home, trusting Allah to protect us? 🚪",
                 questionTextAr = "ماذا نقول عند الخروج من المنزل لحمايتنا؟ 🚪",
                 options = listOf("Bismillahi tawakkaltu 'alallah, la hawla...", "Bismillahir Rahmanir Rahim", "Rabbi irhamhuma..."),
                 correctAnswer = "Bismillahi tawakkaltu 'alallah, la hawla...",
                 optionsAr = listOf("بسم الله توكلت على الله، لا حول...", "بسم الله الرحمن الرحيم", "رب ارحمهما..."),
                 correctAnswerAr = "بسم الله توكلت على الله، لا حول...",
-                infoTip = "Placing trust in Allah protects you all day long!",
-                infoTipAr = "التوكل على الله يحفظك من كل مكروه طوال اليوم!",
+                infoTip = "Trusting Allah when we go out: He guides us, takes care of us and protects us!",
+                infoTipAr = "من توكل على الله عند الخروج هداه الله وكفاه ووقاه!",
                 emoji = "🚪"
             ),
             DuaQuizQuestion(
@@ -1250,7 +1312,7 @@ fun generateQuizQuestionsForAge(age: Int): List<DuaQuizQuestion> {
                 correctAnswer = "As-salamu 'alaykum wa rahmatullah",
                 optionsAr = listOf("السلام عليكم ورحمة الله", "الحمد لله", "سبحان الله"),
                 correctAnswerAr = "السلام عليكم ورحمة الله",
-                infoTip = "Greeting spreads love, warmth, and brotherhood!",
+                infoTip = "Greeting spreads love! The reply is: Wa 'alaykumus-salam wa rahmatullahi wa barakatuh.",
                 infoTipAr = "إفشاء السلام ينشر المحبة والألفة بين الجميع!",
                 emoji = "🤝"
             )
@@ -1308,13 +1370,13 @@ fun generateQuizQuestionsForAge(age: Int): List<DuaQuizQuestion> {
             ),
             DuaQuizQuestion(
                 id = "moses_speech_q",
-                questionText = "Which majestic Moses Dua do we recite to talk confidently and clearly? 🎤",
+                questionText = "Which dua of Prophet Musa (AS) helps us speak clearly and confidently? 🎤",
                 questionTextAr = "أي دعاء مأثور عن نبي الله موسى نقرأه لتيسير أمورنا وطلاقة لساننا للتعبير؟ 🎤",
                 options = listOf("Rabbi-shrah li sadri...", "Bismillahi walajna...", "Alhamdu lillahil-ladhi kasani..."),
                 correctAnswer = "Rabbi-shrah li sadri...",
                 optionsAr = listOf("رب اشرح لي صدري...", "بسم الله ولجنا...", "الحمد لله الذي كساني..."),
                 correctAnswerAr = "رب اشرح لي صدري...",
-                infoTip = "Say this prayer of Moses (Musa) to feel calm, talk easily, and make friends happy!",
+                infoTip = "Prophet Musa (AS) made this dua before speaking to Pharaoh. Say it before you speak!",
                 infoTipAr = "ردد دعاء نبي الله موسى عليه السلام لتحدث طلاقة وفصاحة ويحب الناس الاستماع لكلامك الجميل!",
                 emoji = "🎤"
             )

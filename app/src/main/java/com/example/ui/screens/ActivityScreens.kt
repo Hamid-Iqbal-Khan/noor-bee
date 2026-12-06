@@ -500,7 +500,7 @@ private val wordLabSentencesEng = mapOf(
     "moon" to Pair("At night, we see the glowing, silvery ____ in the dark sky! 🌙", "moon"),
     "book" to Pair("Reading a good ____ helps us learn wisdom and become smarter! 📖", "book"),
     "tree" to Pair("A tall green ____ gives us refreshing shade and clean cool air! 🌳", "tree"),
-    "key" to Pair("We say Bismillah when we type or turn a door ____! 🔑", "key"),
+    "key" to Pair("We say Bismillah when we unlock the door with our ____! 🔑", "key"),
     "pen" to Pair("We use a clean ____ to draw beautiful pictures and write letters! 🖊️", "pen"),
     "chair" to Pair("We sit politely on our comfy ____ during study time! 🪑", "chair"),
     "table" to Pair("We place our books and tasty food neatly on the ____! 🪵", "table"),

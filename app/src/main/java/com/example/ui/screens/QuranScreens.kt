@@ -3080,6 +3080,14 @@ fun CompleteQuranReaderLayout(
                                                     fontWeight = FontWeight.Medium
                                                 )
                                             }
+                                            if (currentSelectedVerse.translation.isNotBlank()) {
+                                                Text(
+                                                    text = "Translation: Saheeh International",
+                                                    fontSize = 9.sp,
+                                                    color = Color.LightGray,
+                                                    modifier = Modifier.testTag("quran_translation_credit")
+                                                )
+                                            }
                                             
                                             if (currentSelectedVerse.transliteration.isNotBlank()) {
                                                 Spacer(modifier = Modifier.height(4.dp))
@@ -3676,7 +3684,6 @@ fun getOfflineSurah(context: Context, surahNumber: Int): List<SurahVerse>? {
 // Fetch complete Surah network helper from api.alquran.cloud for robust offline-ready layout
 fun fetchSurahOnline(surahNumber: Int, onResult: (List<SurahVerse>?, String?) -> Unit) {
     val client = OkHttpClient()
-    val url = "https://api.alquran.com/api/v4/verses/by_chapter/$surahNumber?language=en&words=false&translations=131&fields=text_uthmani"
     val fallbackUrl = "https://api.alquran.cloud/v1/surah/$surahNumber/editions/quran-uthmani,en.sahih"
     val request = Request.Builder().url(fallbackUrl).build()
     

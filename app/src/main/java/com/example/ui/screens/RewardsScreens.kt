@@ -440,7 +440,7 @@ fun ColumnScope.PhonicsWhiteboardLayout(
             "G" to Pair("Gg • Ghusl 🚿", "G is for Ghusl. Clean and pure body."),
             "H" to Pair("Hh • Hajj 🕋", "H is for Hajj. Tracing to the Kaaba."),
             "I" to Pair("Ii • Iman 💚", "I is for Iman. Believing with all your heart."),
-            "J" to Pair("Jj • Jannah 🌺", "J is for Jannah. Beautiful paradise for kind people."),
+            "J" to Pair("Jj • Jannah 🌺", "J is for Jannah. The beautiful garden for those who believe and do good."),
             "K" to Pair("Kk • Kaaba 🕋", "K is for Kaaba. House of peace in Makkah."),
             "L" to Pair("Ll • Love 💖", "L is for Love. Love Allah and your family."),
             "M" to Pair("Mm • Masjid 🕌", "M is for Masjid. We pray in the mosque."),
