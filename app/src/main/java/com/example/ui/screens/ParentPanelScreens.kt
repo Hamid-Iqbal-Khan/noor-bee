@@ -1041,7 +1041,7 @@ fun AdminSubTab(
                                 Text(
                                     text = "Last Login: ${
                                         if (user.lastLoginTimestamp > 0L) {
-                                            java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date(user.lastLoginTimestamp))
+                                            java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", androidx.compose.ui.platform.LocalConfiguration.current.locales[0]).format(java.util.Date(user.lastLoginTimestamp))
                                         } else "Never"
                                     }",
                                     fontSize = 11.sp,

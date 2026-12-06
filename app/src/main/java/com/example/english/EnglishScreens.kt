@@ -292,6 +292,7 @@ private fun LessonScreen(l: EnLesson, progress: EnglishProgress, speakIn: (Strin
         val n = l.sounds.size + l.words.size + l.pairs.size * 2 + l.sentences.size + l.phrases.size + l.vocab.size +
             l.tips.sumOf { it.examples.size } + l.dialogue.size + (if (l.kind == LessonKind.TRICKY) l.tricky.size else 0)
         if (l.kind !in setOf(LessonKind.STORY, LessonKind.REPEAT, LessonKind.CARDS) && n > 0) tracker?.expect(n)
+        n
     }
     val setDone: (Boolean) -> Unit = { on -> if (on) tracker?.done(); onDoneChange(on) }
     Column(Modifier.fillMaxSize()) {

@@ -126,7 +126,7 @@ fun QaidaScreen(
     english: Boolean = false,
 ) {
     val context = LocalContext.current
-    remember(english) { QaidaLang.load(context); QaidaLang.english = english }
+    remember(english) { QaidaLang.load(context); QaidaLang.english = english; english }
     val progress = remember(profileId) { QaidaProgress(context, profileId) }
     val audio = remember { QaidaAudio(context) }
     DisposableEffect(Unit) { onDispose { audio.release() } }
