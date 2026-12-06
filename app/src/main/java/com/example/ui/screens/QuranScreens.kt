@@ -3694,7 +3694,7 @@ fun fetchSurahOnline(surahNumber: Int, onResult: (List<SurahVerse>?, String?) ->
                 }
                 
                 try {
-                    val body = res.body?.string() ?: ""
+                    val body = res.body.string()
                     val json = JSONObject(body)
                     val dataArray = json.getJSONArray("data")
                     
