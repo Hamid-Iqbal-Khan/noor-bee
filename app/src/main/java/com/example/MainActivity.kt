@@ -95,10 +95,27 @@ class MainActivity : ComponentActivity() {
                         ) {
                             // SPLASH SCREEN
                             composable("splash") {
+                                var askAddChild by remember { mutableStateOf(false) }
+                                if (askAddChild) {
+                                    AddChildPrompt(
+                                        onAddChild = {
+                                            askAddChild = false
+                                            navController.navigate("setup")
+                                        },
+                                        onSkip = {
+                                            askAddChild = false
+                                            // a guest profile: no gender, a middle age for lesson difficulty
+                                            viewModel.createChildProfile(GUEST_PROFILE_NAME, "", 6, 1, "bee_default")
+                                            navController.navigate("dashboard") {
+                                                popUpTo("splash") { inclusive = true }
+                                            }
+                                        }
+                                    )
+                                }
                                 SplashScreen(
                                     onStartClick = {
                                         if (allProfiles.isEmpty()) {
-                                            navController.navigate("setup")
+                                            askAddChild = true
                                         } else {
                                             navController.navigate("dashboard")
                                         }

@@ -39,7 +39,7 @@ import android.content.Context
 import androidx.compose.ui.platform.LocalContext
 import java.io.File
 import java.io.FileOutputStream
-import coil.compose.rememberAsyncImagePainter
+import coil3.compose.rememberAsyncImagePainter
 import com.example.data.ChildProfile
 import com.example.ui.theme.*
 
@@ -241,7 +241,7 @@ fun HomeDashboardScreen(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "Age ${profile.age} • ${profile.gender}",
+                                text = profile.detailsLine(),
                                 fontSize = 12.sp,
                                 color = SlateGrey,
                                 fontWeight = FontWeight.Medium,
@@ -1310,7 +1310,7 @@ fun HomeDashboardScreen(
                                                             Spacer(modifier = Modifier.width(8.dp))
                                                             Column {
                                                                 Text(otherProfile.name, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = DeepNavy)
-                                                                Text("Age: ${otherProfile.age} • ${otherProfile.gender}", fontSize = 10.sp, color = SlateGrey)
+                                                                Text(otherProfile.detailsLine(), fontSize = 10.sp, color = SlateGrey)
                                                             }
                                                         }
                                                         Text(

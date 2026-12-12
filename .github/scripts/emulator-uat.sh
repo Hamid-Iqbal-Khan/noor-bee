@@ -42,7 +42,8 @@ adb shell am force-stop com.google.android.apps.nexuslauncher || true
 adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1 || true
 adb shell am start -n "$PKG/com.example.MainActivity" >/dev/null 2>&1; sleep 3
 tap_text "Wait"; sleep 1  # dismiss a system "isn't responding" dialog on slow CI emulators, if any
-tap_text "Learn!"; shot 02_after_start
+tap_text "Learn!"; shot 01b_add_child_prompt
+tap_text "Add child"; shot 02_after_start
 tap_text "Child's Name"; adb shell input text "Aisha"; adb shell input keyevent 111; sleep 1
 tap_text "Let's Go"; sleep 2; tap_text "Got it!"; shot 03_dashboard
 # Noorani Qaida (Urdu-medium Arabic course): English | Urdu selector, Urdu row = Stage 1 / Stage 2
@@ -123,6 +124,9 @@ adb shell settings put system accelerometer_rotation 0; adb shell settings put s
 adb shell settings put system user_rotation 0; sleep 2
 # Process death / restart keeps data
 adb shell am force-stop "$PKG"; adb shell am start -W -n "$PKG/com.example.MainActivity" >> emu/start.txt 2>&1; sleep 6; shot 09_restart
+# Fresh install, skip adding a child: goes straight to the dashboard as a guest
+adb shell pm clear "$PKG" >/dev/null 2>&1; adb shell am start -W -n "$PKG/com.example.MainActivity" >> emu/start.txt 2>&1; sleep 6
+tap_text "Learn!"; tap_text "Skip"; sleep 2; tap_text "Got it!"; shot 49_skip_dashboard
 # Stress: random input
 adb shell monkey -p "$PKG" --pct-syskeys 0 --pct-appswitch 0 --throttle 100 -s 42 -v 1500 > emu/monkey.txt 2>&1
 sleep 2; shot 10_after_monkey

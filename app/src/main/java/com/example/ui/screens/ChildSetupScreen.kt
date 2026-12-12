@@ -277,3 +277,37 @@ fun ChildSetupScreen(
         }
     }
 }
+
+/** Name used for the profile made when the family skips adding a child. Its gender is left blank. */
+const val GUEST_PROFILE_NAME = "Friend"
+
+/** A profile made by "Skip" has no gender; its age is only a default for lesson difficulty. */
+fun com.example.data.ChildProfile.isGuest(): Boolean = gender.isBlank()
+
+/** The line under a profile's name: age and gender, or a hint for a skipped (guest) profile. */
+fun com.example.data.ChildProfile.detailsLine(): String =
+    if (isGuest()) "Guest • add your child's details any time" else "Age $age • $gender"
+
+/** Asked once, on first start: add a child now, or skip and start learning straight away. */
+@Composable
+fun AddChildPrompt(onAddChild: () -> Unit, onSkip: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onSkip,
+        modifier = Modifier.testTag("add_child_prompt"),
+        icon = { Text("🐝", fontSize = 32.sp) },
+        title = { Text("Add your child's name?", fontWeight = FontWeight.Bold, textAlign = TextAlign.Center) },
+        text = {
+            Text(
+                "Add a name and age so Noor Bee can greet your child and choose the right lessons. " +
+                    "You can also skip and add it later.",
+                textAlign = TextAlign.Center
+            )
+        },
+        confirmButton = {
+            Button(onClick = onAddChild, modifier = Modifier.testTag("add_child_yes")) { Text("Add child") }
+        },
+        dismissButton = {
+            TextButton(onClick = onSkip, modifier = Modifier.testTag("add_child_skip")) { Text("Skip") }
+        }
+    )
+}

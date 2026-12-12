@@ -354,7 +354,7 @@ fun DashboardSubTab(
                             color = Color(0xFF3E2723)
                         )
                         Text(
-                            text = "Age: ${prof.age} • ${prof.gender} • Stars: ${prof.stars} • Active Path: ${prof.currentLanguage}",
+                            text = "${prof.detailsLine()} • Stars: ${prof.stars} • Active Path: ${prof.currentLanguage}",
                             fontSize = 11.sp,
                             color = Color.Gray
                         )

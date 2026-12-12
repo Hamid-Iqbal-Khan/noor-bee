@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import com.example.data.ChildProfile
 import com.example.data.ParentConfig
+import com.example.ui.screens.AddChildPrompt
 import com.example.ui.screens.ChildSetupScreen
 import com.example.ui.screens.DuaScreens
 import com.example.ui.screens.HomeDashboardScreen
@@ -48,6 +49,7 @@ class UatScreensTest {
 
   private fun allScreens(size: String) = listOf<Pair<String, @Composable () -> Unit>>(
     "01_splash" to { SplashScreen(onStartClick = {}, onParentSetupClick = {}) },
+    "01b_add_child_prompt" to { AddChildPrompt(onAddChild = {}, onSkip = {}) },
     "02_setup" to { ChildSetupScreen(onBackPressed = {}, onSaveProfile = { _, _, _, _, _ -> }) },
     "03_dashboard" to {
       HomeDashboardScreen(profile = child, onTopicSelected = {}, onNavigateToLanguagePicker = {},
