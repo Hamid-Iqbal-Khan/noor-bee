@@ -39,7 +39,6 @@ import android.content.Context
 import androidx.compose.ui.platform.LocalContext
 import java.io.File
 import java.io.FileOutputStream
-import coil3.compose.rememberAsyncImagePainter
 import com.example.data.ChildProfile
 import com.example.ui.theme.*
 
@@ -77,9 +76,9 @@ fun ProfileAvatarView(
         contentAlignment = Alignment.Center
     ) {
         if (isCustomPhoto) {
-            val painter = rememberAsyncImagePainter(model = avatarUrl)
-            androidx.compose.foundation.Image(
-                painter = painter,
+            val photo = rememberProfilePhoto(avatarUrl)
+            if (photo != null) androidx.compose.foundation.Image(
+                bitmap = photo,
                 contentDescription = "User Profile Picture",
                 modifier = Modifier.fillMaxSize(),
                 contentScale = androidx.compose.ui.layout.ContentScale.Crop
@@ -1581,4 +1580,27 @@ private fun StudyReportDialog(log: com.example.progress.StudyLog, urdu: Boolean,
             }
         }
     }
+}
+
+
+/** Loads a profile photo (content:// or a file path) off the main thread, scaled down to about 256 px. */
+@Composable
+private fun rememberProfilePhoto(path: String): androidx.compose.ui.graphics.ImageBitmap? {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val photo by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, path) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                fun open() = if (path.startsWith("content://"))
+                    context.contentResolver.openInputStream(android.net.Uri.parse(path))
+                else java.io.FileInputStream(path)
+                val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                open()?.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
+                var sample = 1
+                while (bounds.outWidth / (sample * 2) >= 256 && bounds.outHeight / (sample * 2) >= 256) sample *= 2
+                val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
+                open()?.use { android.graphics.BitmapFactory.decodeStream(it, null, opts) }?.let { androidx.compose.ui.graphics.asImageBitmap(it) }
+            }.getOrNull()
+        }
+    }
+    return photo
 }
