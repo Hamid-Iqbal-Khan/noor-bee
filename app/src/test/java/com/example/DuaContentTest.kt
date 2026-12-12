@@ -3,6 +3,10 @@ package com.example
 import com.example.qaida.QuranAudio
 import com.example.ui.screens.duaAyahs
 import com.example.ui.screens.duaSources
+import com.example.ui.screens.allDuaItems
+import com.example.ui.screens.duaLevelOrder
+import com.example.ui.screens.duaUrdu
+import com.example.ui.screens.duaLevelForAge
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -48,5 +52,20 @@ class DuaContentTest {
       "Bismillaahi fee awwalihee wa aakhirih", "wahlul 'uqdatam-mil-lisaanee", "wahdahoo laa shareeka lah")
       .forEach { assertTrue("missing: $it", source.contains(it)) }
     assertTrue(source.contains("وَحْدَهُ لَا شَرِيكَ لَهُ"))
+  }
+
+  @Test fun `duas are in levels 1 to 5, each once, with Urdu and a source`() {
+    assertEquals(listOf(1, 2, 3, 4, 5), duaLevelOrder.keys.sorted())
+    val placed = duaLevelOrder.values.flatten()
+    assertEquals("a dua is in two levels", placed.size, placed.toSet().size)
+    assertEquals(allDuaItems.keys, placed.toSet())
+    assertTrue("found ${allDuaItems.size}", allDuaItems.size >= 45)
+    allDuaItems.keys.forEach { id ->
+      assertTrue("$id has no Urdu meaning", !duaUrdu[id].isNullOrBlank())
+      assertTrue("$id has no source", !duaSources[id].isNullOrBlank())
+    }
+    assertEquals((1..6).map { listOf("first", "second", "third", "fourth", "fifth", "sixth")[it - 1] + "_kalima" },
+      duaLevelOrder.getValue(1).take(6))
+    assertEquals(1, duaLevelForAge(3)); assertEquals(5, duaLevelForAge(8))
   }
 }

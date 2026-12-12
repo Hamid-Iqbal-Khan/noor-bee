@@ -78,7 +78,7 @@ val duaSources: Map<String, String> = mapOf(
     "beneficial_knowledge" to "Sunan Ibn Majah",
     "protection_lazy" to "Sahih al-Bukhari, Sahih Muslim",
     "light_paths" to "Sahih al-Bukhari, Sahih Muslim",
-)
+) + extraDuaSources
 
 /** Quranic duas are played as real recitation (Mishary Alafasy, whole ayat), never by the phone voice. */
 val duaAyahs: Map<String, List<Pair<Int, Int>>> = mapOf(
@@ -90,33 +90,12 @@ val duaAyahs: Map<String, List<Pair<Int, Int>>> = mapOf(
     "patience_ease" to listOf(20 to 25, 20 to 26),
     "moses_speech" to listOf(20 to 25, 20 to 26, 20 to 27, 20 to 28),
     "gratitude_thanks" to listOf(27 to 19),
-)
+) + extraDuaAyahs
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun DuaScreens(
-    profile: ChildProfile,
-    onBackPressed: () -> Unit,
-    onEarnRewards: (Int, Int, String) -> Unit,
-    onSoundTrigger: (String) -> Unit
-) {
-    val isArabicLanguage = remember(profile.currentLanguage) { profile.currentLanguage == "Arabic" }
-    val duaContext = androidx.compose.ui.platform.LocalContext.current
-    val recitation = remember { com.example.qaida.QaidaAudio(duaContext) }
-    DisposableEffect(Unit) { onDispose { recitation.release() } }
-    // Quranic duas: real recitation only (no robot voice for the Quran). Other duas: the app's voice for now.
-    val recite: (SupplicationItem) -> Unit = { item ->
-        val ayahs = duaAyahs[item.id]
-        if (ayahs != null) recitation.play("dua_${item.id}", ayahs.map { (s, a) -> com.example.qaida.QuranAudio.ayahUrl(s, a) }, "") { }
-        else onSoundTrigger("text:arabic:${item.arabic}")
-    }
-    val lessonAge = remember(profile.age) { profile.age.coerceIn(3, 8) }
-    var selectedAgeFilter by remember(lessonAge) { mutableStateOf(lessonAge) }
 
-    // Dynamic list of supplications based on selected age filter
-    val supplications = remember(selectedAgeFilter) {
-        when (selectedAgeFilter) {
-            3 -> listOf(
+/** The first 26 duas (before the Kalimas and Hisn al-Muslim additions). */
+private fun baseDuaItems(): List<SupplicationItem> =
+    listOf(
                 SupplicationItem(
                     id = "first_kalima",
                     title = "First Kalima: Tayyibah ☝️",
@@ -195,8 +174,7 @@ fun DuaScreens(
                     accentColor = Color(0xFF03A9F4), // Sky Blue
                     cardColor = Color(0xFFF0FAFF)
                 )
-            )
-            4 -> listOf(
+            ) + listOf(
                 SupplicationItem(
                     id = "entering_home",
                     title = "Entering the Home 🏠",
@@ -262,8 +240,7 @@ fun DuaScreens(
                     accentColor = Color(0xFFE91E63), // Pink Heart
                     cardColor = Color(0xFFFFF0F5)
                 )
-            )
-            5 -> listOf(
+            ) + listOf(
                 SupplicationItem(
                     id = "seeking_knowledge",
                     title = "Learning & Wisdom 🎓",
@@ -329,8 +306,7 @@ fun DuaScreens(
                     accentColor = Color(0xFF3F51B5), // Indigo
                     cardColor = Color(0xFFE8EAF6)
                 )
-            )
-            6 -> listOf(
+            ) + listOf(
                 SupplicationItem(
                     id = "master_dua",
                     title = "The Master Supplication 🌍",
@@ -383,8 +359,7 @@ fun DuaScreens(
                     accentColor = Color(0xFF00ACC1), // Cyan
                     cardColor = Color(0xFFE0F7FA)
                 )
-            )
-            7 -> listOf(
+            ) + listOf(
                 SupplicationItem(
                     id = "steadfast_heart",
                     title = "Steadfast Heart 💖",
@@ -424,8 +399,7 @@ fun DuaScreens(
                     accentColor = Color(0xFF03A9F4), // Sky Blue
                     cardColor = Color(0xFFF0FAFF)
                 )
-            )
-            8 -> listOf(
+            ) + listOf(
                 SupplicationItem(
                     id = "beneficial_knowledge",
                     title = "Beneficial Knowledge 🎓",
@@ -466,8 +440,37 @@ fun DuaScreens(
                     cardColor = Color(0xFFFFFDE7)
                 )
             )
-            else -> emptyList() // ages are kept between 3 and 8, so this is never reached (it held a second copy of the age-7 entry)
-        }
+
+/** All duas by id. */
+val allDuaItems: Map<String, SupplicationItem> by lazy { (baseDuaItems() + extraDuaItems).associateBy { it.id } }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DuaScreens(
+    profile: ChildProfile,
+    onBackPressed: () -> Unit,
+    onEarnRewards: (Int, Int, String) -> Unit,
+    onSoundTrigger: (String) -> Unit
+) {
+    val isArabicLanguage = remember(profile.currentLanguage) { profile.currentLanguage == "Arabic" }
+    val duaContext = androidx.compose.ui.platform.LocalContext.current
+    val recitation = remember { com.example.qaida.QaidaAudio(duaContext) }
+    DisposableEffect(Unit) { onDispose { recitation.release() } }
+    // Quranic duas: real recitation only (no robot voice for the Quran). Other duas: the app's voice for now.
+    val recordings = remember { DuaRecordingPlayer(duaContext) }
+    DisposableEffect(Unit) { onDispose { recordings.release() } }
+    val recite: (SupplicationItem) -> Unit = { item ->
+        val ayahs = duaAyahs[item.id]
+        if (recordings.play(item.id)) Unit
+        else if (ayahs != null) recitation.play("dua_${item.id}", ayahs.map { (s, a) -> com.example.qaida.QuranAudio.ayahUrl(s, a) }, "") { }
+        else onSoundTrigger("text:arabic:${item.arabic}")
+    }
+    val lessonAge = remember(profile.age) { profile.age.coerceIn(3, 8) }
+    var selectedAgeFilter by remember(lessonAge) { mutableStateOf(duaLevelForAge(lessonAge)) }
+
+    // Duas of the selected level, in order (levels 1 to 5; they used to be by age)
+    val supplications = remember(selectedAgeFilter) {
+        duaLevelOrder.getValue(selectedAgeFilter).mapNotNull { allDuaItems[it] }
     }
 
     var selectedDua by remember { mutableStateOf<SupplicationItem?>(null) }
@@ -607,7 +610,7 @@ fun DuaScreens(
                         .fillMaxWidth()
                         .padding(vertical = 4.dp)
                         .clickable {
-                            val generated = generateQuizQuestionsForAge(selectedAgeFilter).shuffled().take(3)
+                            val generated = duaQuizForLevel(selectedAgeFilter).shuffled().take(3)
                             quizQuestionsList = generated
                             currentQuizQuestionIndex = 0
                             selectedQuizAnswerIndex = null
@@ -642,7 +645,7 @@ fun DuaScreens(
                         }
                         Button(
                             onClick = {
-                                val generated = generateQuizQuestionsForAge(selectedAgeFilter).shuffled().take(3)
+                                val generated = duaQuizForLevel(selectedAgeFilter).shuffled().take(3)
                                 quizQuestionsList = generated
                                 currentQuizQuestionIndex = 0
                                 selectedQuizAnswerIndex = null
@@ -673,27 +676,15 @@ fun DuaScreens(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    listOf(3, 4, 5, 6, 7, 8).forEach { ageNum ->
+                    duaLevels.forEach { ageNum ->
                         val isSelected = selectedAgeFilter == ageNum
-                        val text = if (isArabicLanguage) {
-                            when (ageNum) {
-                                3 -> "عمر ٣"
-                                4 -> "عمر ٤"
-                                5 -> "عمر ٥"
-                                6 -> "عمر ٦"
-                                7 -> "عمر ٧"
-                                else -> "عمر ٨"
-                            }
-                        } else {
-                            "Age $ageNum"
-                        }
+                        val text = if (isArabicLanguage) "المستوى $ageNum" else "Level $ageNum"
                         val icon = when (ageNum) {
-                            3 -> "🧸"
-                            4 -> "🏠"
-                            5 -> "🎓"
-                            6 -> "🌟"
-                            7 -> "👑"
-                            else -> "🚀"
+                            1 -> "☝️"
+                            2 -> "🏠"
+                            3 -> "🕌"
+                            4 -> "🌤️"
+                            else -> "👑"
                         }
 
                         Surface(
@@ -701,7 +692,7 @@ fun DuaScreens(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(38.dp)
-                                .testTag("age_filter_$ageNum"),
+                                .testTag("level_filter_$ageNum"),
                             shape = RoundedCornerShape(19.dp),
                             color = if (isSelected) DeepNavy else Color(0xFFF1F2F6),
                             border = if (isSelected) null else BorderStroke(1.dp, BorderGrey)
@@ -722,7 +713,7 @@ fun DuaScreens(
                 }
 
                 Text(
-                    text = if (isArabicLanguage) "اختر دعاءً أو كلمةً طيبة 🧸" else "Pick a Supplication 🧸",
+                    text = if (isArabicLanguage) "اختر دعاءً أو كلمةً طيبة 🧸" else "Level $selectedAgeFilter · ${duaLevelTitle[selectedAgeFilter]} 🧸",
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
                     color = DeepNavy,
@@ -1005,6 +996,20 @@ fun DuaScreens(
                                 }
                             }
 
+                            duaUrdu[item.id]?.let { ur ->
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    text = ur,
+                                    fontFamily = com.example.qaida.UrduFont,
+                                    fontSize = 15.sp,
+                                    lineHeight = 30.sp,
+                                    color = DeepNavy,
+                                    textAlign = TextAlign.Right,
+                                    style = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Rtl),
+                                    modifier = Modifier.fillMaxWidth().testTag("dua_urdu")
+                                )
+                            }
+
                             duaSources[item.id]?.let { src ->
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Text(
@@ -1176,6 +1181,15 @@ data class DuaQuizQuestion(
     val infoTipAr: String,
     val emoji: String
 )
+
+/** Quiz questions for a dua level (the questions were written per age, 3 to 8). */
+fun duaQuizForLevel(level: Int): List<DuaQuizQuestion> = when (level) {
+    1 -> generateQuizQuestionsForAge(3)
+    2 -> generateQuizQuestionsForAge(4)
+    3 -> generateQuizQuestionsForAge(5)
+    4 -> generateQuizQuestionsForAge(6)
+    else -> generateQuizQuestionsForAge(7) + generateQuizQuestionsForAge(8)
+}
 
 fun generateQuizQuestionsForAge(age: Int): List<DuaQuizQuestion> {
     return when (age) {

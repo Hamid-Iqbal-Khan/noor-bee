@@ -739,16 +739,6 @@ fun HomeDashboardScreen(
                                 onClick = onNavigateToStickerRoom
                             )
                         }
-                        Box(modifier = Modifier.weight(1f)) {
-                            DashboardHoneycomb(
-                                title = "Daily Duas 🌙",
-                                subtitle = "Sweet supplications",
-                                color = Color.White,
-                                borderStroke = BorderGrey,
-                                emoji = "🌙",
-                                onClick = onNavigateToDua
-                            )
-                        }
                     }
 
                     // Arabic section: Arabic words from first nouns to short sentences. Flip cards show
@@ -793,6 +783,18 @@ fun HomeDashboardScreen(
                             borderStroke = BorderGrey,
                             emoji = "🕌",
                             onClick = onNavigateToQuran
+                        )
+                    }
+
+                    // Daily Duas: under the Quran Explorer
+                    Box(modifier = Modifier.fillMaxWidth().testTag("dashboard_daily_duas")) {
+                        DashboardHoneycomb(
+                            title = "Daily Duas 🌙",
+                            subtitle = "Kalimas & duas · Levels 1–5",
+                            color = Color.White,
+                            borderStroke = BorderGrey,
+                            emoji = "🌙",
+                            onClick = onNavigateToDua
                         )
                     }
                 }
