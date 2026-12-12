@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -1598,7 +1599,7 @@ private fun rememberProfilePhoto(path: String): androidx.compose.ui.graphics.Ima
                 var sample = 1
                 while (bounds.outWidth / (sample * 2) >= 256 && bounds.outHeight / (sample * 2) >= 256) sample *= 2
                 val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
-                open()?.use { android.graphics.BitmapFactory.decodeStream(it, null, opts) }?.let { androidx.compose.ui.graphics.asImageBitmap(it) }
+                open()?.use { android.graphics.BitmapFactory.decodeStream(it, null, opts) }?.asImageBitmap()
             }.getOrNull()
         }
     }
