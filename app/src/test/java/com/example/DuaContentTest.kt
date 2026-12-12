@@ -38,4 +38,15 @@ class DuaContentTest {
       .forEach { assertTrue("still contains: $it", !source.contains(it)) }
     assertTrue(source.contains("أَطْعَمَنِي هٰذَا وَرَزَقَنِيهِ"))
   }
+
+  @Test fun `transliterations follow the Arabic`() {
+    // wrong readings that were in the app before the pronunciation review
+    listOf("Rabbi irhamhuma", "wali-walidayya", "awwalahu wa akhirahu", "'ala Allahi Rabbina", "Rabbi-shrah",
+      "Allahumma-ftah", "'uqdatan min lisani", "Rasulullah\"", "Rahmanir Rahim\"")
+      .forEach { assertTrue("old transliteration still present: $it", !source.contains(it)) }
+    listOf("Rabbir-hamhumaa kamaa rabbayaanee sagheeraa", "Rabbanagh-fir lee wa liwaalidayya",
+      "Bismillaahi fee awwalihee wa aakhirih", "wahlul 'uqdatam-mil-lisaanee", "wahdahoo laa shareeka lah")
+      .forEach { assertTrue("missing: $it", source.contains(it)) }
+    assertTrue(source.contains("وَحْدَهُ لَا شَرِيكَ لَهُ"))
+  }
 }
