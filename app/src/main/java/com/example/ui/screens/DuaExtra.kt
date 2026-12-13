@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 /*
  * Daily Duas, part 2: the four remaining Kalimas and daily duas from the Quran and the hadith
@@ -371,10 +373,17 @@ fun DuaVoicePanel(item: SupplicationItem, store: DuaVoiceStore, hasVoice: Boolea
     }
     val micPermission = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
-    ) { granted -> if (granted) start() else message = "Allow the microphone to record a voice." }
+    ) { granted ->
+        if (granted) start() else { message = "Allow the microphone to record a voice." }
+    }
     val pickFile = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
-    ) { uri -> if (uri != null) { message = if (store.importFrom(item.id, uri)) "Voice added." else "Could not use that file."; onChanged() } }
+    ) { uri: android.net.Uri? ->
+        if (uri != null) {
+            message = if (store.importFrom(item.id, uri)) "Voice added." else "Could not use that file."
+            onChanged()
+        }
+    }
 
     androidx.compose.material3.Card(
         modifier = androidx.compose.ui.Modifier.fillMaxWidth().testTag("dua_voice_panel"),
@@ -434,8 +443,8 @@ fun DuaVoicePanel(item: SupplicationItem, store: DuaVoiceStore, hasVoice: Boolea
                     }
                 }
             }
-            message?.let {
-                androidx.compose.material3.Text(it, fontSize = 12.sp, color = Color(0xFF2E7D32),
+            message?.let { note: String ->
+                androidx.compose.material3.Text(note, fontSize = 12.sp, color = Color(0xFF2E7D32),
                     modifier = androidx.compose.ui.Modifier.padding(top = 6.dp))
             }
         }
