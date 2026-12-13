@@ -80,7 +80,7 @@ val duaSources: Map<String, String> = mapOf(
     "light_paths" to "Sahih al-Bukhari, Sahih Muslim",
 ) + extraDuaSources
 
-/** Quranic duas are played as real recitation (Mishary Alafasy, whole ayat), never by the phone voice. */
+/** The ayat each Quranic dua comes from (used for its source line; Daily Duas plays no built-in audio). */
 val duaAyahs: Map<String, List<Pair<Int, Int>>> = mapOf(
     "parents_dua" to listOf(17 to 24),
     "seeking_knowledge" to listOf(20 to 114),
@@ -454,17 +454,14 @@ fun DuaScreens(
 ) {
     val isArabicLanguage = remember(profile.currentLanguage) { profile.currentLanguage == "Arabic" }
     val duaContext = androidx.compose.ui.platform.LocalContext.current
-    val recitation = remember { com.example.qaida.QaidaAudio(duaContext) }
-    DisposableEffect(Unit) { onDispose { recitation.release() } }
-    // Quranic duas: real recitation only (no robot voice for the Quran). Other duas: the app's voice for now.
-    val recordings = remember { DuaRecordingPlayer(duaContext) }
-    DisposableEffect(Unit) { onDispose { recordings.release() } }
-    val recite: (SupplicationItem) -> Unit = { item ->
-        val ayahs = duaAyahs[item.id]
-        if (recordings.play(item.id)) Unit
-        else if (ayahs != null) recitation.play("dua_${item.id}", ayahs.map { (s, a) -> com.example.qaida.QuranAudio.ayahUrl(s, a) }, "") { }
-        else onSoundTrigger("text:arabic:${item.arabic}")
-    }
+    // Daily Duas has no built-in voice (no phone voice, no recitation). A parent can add their own
+    // voice to any dua; only those duas show a play button.
+    val voices = remember { DuaVoiceStore(duaContext) }
+    DisposableEffect(Unit) { onDispose { voices.release() } }
+    var voiceVersion by remember { mutableStateOf(0) }
+    val hasVoice: (String) -> Boolean = { id -> voiceVersion.let { voices.has(id) } }
+    val recite: (SupplicationItem) -> Unit = { item -> voices.play(item.id) }
+    val noSpeech: (String) -> Unit = { t -> if (!t.startsWith("text:")) onSoundTrigger(t) }
     val lessonAge = remember(profile.age) { profile.age.coerceIn(3, 8) }
     var selectedAgeFilter by remember(lessonAge) { mutableStateOf(duaLevelForAge(lessonAge)) }
 
@@ -533,9 +530,6 @@ fun DuaScreens(
                             isLastAnswerCorrect = isCorrect
                             if (isCorrect) {
                                 quizScoreState += 1
-                                onSoundTrigger("text:english:Correct! Splendid job!")
-                            } else {
-                                onSoundTrigger("text:english:Ooh, incorrect. Keep learning with Noor Bee!")
                             }
                         },
                         onNext = {
@@ -556,7 +550,7 @@ fun DuaScreens(
                             onEarnRewards(quizScoreState * 10, quizScoreState * 15, "Quiz: Completed Level $selectedAgeFilter Challenge")
                             isQuizActive = false
                         },
-                        onSoundTrigger = onSoundTrigger
+                        onSoundTrigger = noSpeech
                     )
                 }
             } else {
@@ -772,8 +766,8 @@ fun DuaScreens(
                                     )
                                 }
                                 Spacer(modifier = Modifier.width(6.dp))
-                                // Interactive speaker button directly on the list card
-                                if (item.id != "first_kalima") {
+                                // Play button only when a parent has added a voice for this dua
+                                if (hasVoice(item.id)) {
                                     Box(
                                         modifier = Modifier
                                             .size(48.dp) // Minimum touch target size
@@ -893,7 +887,7 @@ fun DuaScreens(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .then(
-                                        if (item.id != "first_kalima") {
+                                        if (hasVoice(item.id)) {
                                             Modifier.clickable { recite(item) }
                                         } else {
                                             Modifier
@@ -955,11 +949,7 @@ fun DuaScreens(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .then(
-                                        if (item.id != "first_kalima") {
-                                            Modifier.clickable { onSoundTrigger("text:english:${item.english}") }
-                                        } else {
-                                            Modifier
-                                        }
+                                        Modifier
                                     )
                                     .testTag("english_translation_card"),
                                 shape = RoundedCornerShape(18.dp),
@@ -973,18 +963,6 @@ fun DuaScreens(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.Center
                                 ) {
-                                    if (item.id != "first_kalima") {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(32.dp)
-                                                .background(Color.White, CircleShape)
-                                                .border(1.dp, BorderGrey, CircleShape),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text("🔊", fontSize = 14.sp)
-                                        }
-                                        Spacer(modifier = Modifier.width(10.dp))
-                                    }
                                     Text(
                                         text = item.english,
                                         fontSize = 13.sp,
@@ -1013,7 +991,7 @@ fun DuaScreens(
                             duaSources[item.id]?.let { src ->
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Text(
-                                    text = "📖 Source: $src" + if (duaAyahs.containsKey(item.id)) " · recited by Mishary Alafasy" else "",
+                                    text = "📖 Source: $src",
                                     fontSize = 11.sp,
                                     color = SlateGrey,
                                     modifier = Modifier.fillMaxWidth().testTag("dua_source")
@@ -1042,56 +1020,15 @@ fun DuaScreens(
 
                             Spacer(modifier = Modifier.height(24.dp))
 
-                            // AUDIO RECITATION CONTROLLERS (M3 Play Action button with high contrast)
-                            if (item.id != "first_kalima") {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    // Recite Arabic Audio Button
-                                    Button(
-                                        onClick = { recite(item) },
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(52.dp)
-                                            .testTag("play_arabic_audio"),
-                                        colors = ButtonDefaults.buttonColors(containerColor = item.accentColor),
-                                        shape = RoundedCornerShape(26.dp)
-                                    ) {
-                                        Icon(Icons.Filled.PlayArrow, contentDescription = "Play Arabic")
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(
-                                            text = if (isArabicLanguage) "تلاوة عربية 🇸🇦" else "Arabic Recite 🇸🇦",
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color.White
-                                        )
-                                    }
+                            // PARENT'S VOICE: add, play, re-record or remove a voice for this dua
+                            DuaVoicePanel(
+                                item = item,
+                                store = voices,
+                                hasVoice = hasVoice(item.id),
+                                onChanged = { voiceVersion++ }
+                            )
 
-                                    // Recite English Audio Button
-                                    OutlinedButton(
-                                        onClick = { onSoundTrigger("text:english:${item.english}") },
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(52.dp)
-                                            .testTag("play_english_audio"),
-                                        border = BorderStroke(1.5.dp, item.accentColor),
-                                        shape = RoundedCornerShape(26.dp)
-                                    ) {
-                                        Icon(Icons.Filled.PlayArrow, contentDescription = "Play English", tint = item.accentColor)
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(
-                                            text = if (isArabicLanguage) "الترجمة 🇬🇧" else "English Translation 🇬🇧",
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = item.accentColor
-                                        )
-                                    }
-                                }
-
-                                Spacer(modifier = Modifier.height(16.dp))
-                            }
+                            Spacer(modifier = Modifier.height(16.dp))
 
                             // Gamified Star Completion Reward button!
                             val isCompleted = completedList.contains(item.id)
@@ -1101,14 +1038,9 @@ fun DuaScreens(
                                         completedList = completedList + item.id
                                         onEarnRewards(5, 20, "Learned Dua: ${item.title}")
                                         // Play happy sounds and show celebratory feedback
-                                        if (item.id != "first_kalima") {
-                                            onSoundTrigger("text:arabic:ما شاء الله! أحسنت يا بطل لقد كسبت نجوماً وعسلاً!")
-                                        }
                                         showCelebrate = true
-                                    } else {
-                                        if (item.id != "first_kalima") {
-                                            onSoundTrigger("text:english:You already mastered this dua! Let's listen once more!")
-                                        }
+                                    } else if (hasVoice(item.id)) {
+                                        recite(item)
                                     }
                                 },
                                 modifier = Modifier
@@ -1157,11 +1089,7 @@ fun DuaScreens(
                 lessonName = if (isArabicLanguage) "حفظ الدعاء بنجاح! 🤲✨" else "Mastered Supplication! 🤲✨",
                 currentLanguage = profile.currentLanguage,
                 onDismiss = { showCelebrate = false },
-                onSoundTrigger = { target ->
-                    if (selectedDua?.id != "first_kalima") {
-                        onSoundTrigger(target)
-                    }
-                }
+                onSoundTrigger = noSpeech
             )
         }
     }
@@ -1629,18 +1557,6 @@ fun DuaQuizArenaLayout(
                             )
                         }
 
-                        IconButton(
-                            onClick = {
-                                val textToSpeak = if (isArabicLanguage) currentQuestion.questionTextAr else currentQuestion.questionText
-                                onSoundTrigger("text:${if (isArabicLanguage) "arabic" else "english"}:$textToSpeak")
-                            }
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.PlayArrow,
-                                contentDescription = "Speak Question",
-                                tint = Color(0xFFE65100)
-                            )
-                        }
                     }
                 }
 
@@ -1713,16 +1629,6 @@ fun DuaQuizArenaLayout(
                                     modifier = Modifier.weight(1f)
                                 )
 
-                                IconButton(
-                                    onClick = { onSoundTrigger("text:${if (isArabicLanguage) "arabic" else "english"}:$optionText") }
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.PlayArrow,
-                                        contentDescription = "Speak option",
-                                        tint = SlateGrey,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
                             }
                         }
                     }

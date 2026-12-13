@@ -1,6 +1,12 @@
 package com.example.ui.screens
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 /*
  * Daily Duas, part 2: the four remaining Kalimas and daily duas from the Quran and the hadith
@@ -52,9 +58,6 @@ val duaLevelOrder: Map<Int, List<String>> = mapOf(
     5 to listOf("forgiveness_parents", "steadfast_heart", "gratitude_thanks", "moses_speech", "beneficial_knowledge",
         "protection_lazy", "light_paths", "sayyid_istighfar"),
 )
-
-/** Recorded audio for a dua, if it has been added: assets/duas/<id>.mp3 (a person's recitation). */
-fun duaRecordingAsset(id: String) = "duas/$id.mp3"
 
 val extraDuaSources: Map<String, String> = mapOf(
     "third_kalima" to "Traditional Kalima; its words are in Sahih Muslim 2695 and Sahih al-Bukhari 6384",
@@ -278,32 +281,163 @@ val duaUrdu: Map<String, String> = mapOf(
     "sayyid_istighfar" to "اے اللہ! تو میرا رب ہے، تیرے سوا کوئی معبود نہیں۔ تو نے مجھے پیدا کیا اور میں تیرا بندہ ہوں، اور میں اپنی طاقت کے مطابق تیرے عہد اور وعدے پر قائم ہوں۔ میں اپنے کیے کی برائی سے تیری پناہ مانگتا ہوں۔ میں تیری نعمتوں کا جو مجھ پر ہیں اقرار کرتا ہوں اور اپنے گناہ کا اقرار کرتا ہوں، پس مجھے بخش دے، کیونکہ تیرے سوا کوئی گناہوں کو نہیں بخشتا۔",
 )
 
-/** Plays a person's recording of a dua from assets/duas/<id>.mp3, when one has been added. */
-class DuaRecordingPlayer(private val context: android.content.Context) {
+/**
+ * A parent's own voice for a dua. Daily Duas has no built-in voice: a parent can record one
+ * (or choose an audio file) for any dua, and remove it again. Files stay on this phone:
+ * filesDir/dua_voice/<id>.m4a.
+ */
+class DuaVoiceStore(private val context: android.content.Context) {
     private var player: android.media.MediaPlayer? = null
+    private var recorder: android.media.MediaRecorder? = null
+    private var recordingId: String? = null
 
-    fun has(id: String): Boolean =
-        runCatching { context.assets.openFd(duaRecordingAsset(id)).use { true } }.getOrDefault(false)
+    private fun dir() = java.io.File(context.filesDir, "dua_voice").apply { mkdirs() }
+    fun file(id: String) = java.io.File(dir(), "$id.m4a")
+    fun has(id: String) = file(id).let { it.exists() && it.length() > 0 }
+    fun count() = dir().listFiles()?.count { it.length() > 0 } ?: 0
+    val isRecording get() = recorder != null
 
-    /** Returns false when there is no recording for this dua. */
     fun play(id: String): Boolean {
         if (!has(id)) return false
-        release()
+        stopPlaying()
         return runCatching {
-            context.assets.openFd(duaRecordingAsset(id)).use { fd ->
-                player = android.media.MediaPlayer().apply {
-                    setDataSource(fd.fileDescriptor, fd.startOffset, fd.length)
-                    setOnCompletionListener { it.release(); if (player === it) player = null }
-                    prepare()
-                    start()
-                }
+            player = android.media.MediaPlayer().apply {
+                setDataSource(file(id).absolutePath)
+                setOnCompletionListener { it.release(); if (player === it) player = null }
+                prepare(); start()
             }
             true
         }.getOrDefault(false)
     }
 
-    fun release() {
-        player?.let { runCatching { it.stop() }; it.release() }
-        player = null
+    fun startRecording(id: String): Boolean {
+        stopPlaying(); cancelRecording()
+        val tmp = java.io.File(dir(), "$id.tmp.m4a")
+        return runCatching {
+            @Suppress("DEPRECATION")
+            val r = if (android.os.Build.VERSION.SDK_INT >= 31) android.media.MediaRecorder(context) else android.media.MediaRecorder()
+            r.setAudioSource(android.media.MediaRecorder.AudioSource.MIC)
+            r.setOutputFormat(android.media.MediaRecorder.OutputFormat.MPEG_4)
+            r.setAudioEncoder(android.media.MediaRecorder.AudioEncoder.AAC)
+            r.setAudioSamplingRate(44100); r.setAudioEncodingBitRate(96_000)
+            r.setOutputFile(tmp.absolutePath)
+            r.prepare(); r.start()
+            recorder = r; recordingId = id
+            true
+        }.getOrElse { cancelRecording(); false }
+    }
+
+    /** Stops recording and keeps it as this dua's voice. */
+    fun stopRecording(): Boolean {
+        val r = recorder ?: return false
+        val id = recordingId ?: return false
+        recorder = null; recordingId = null
+        val tmp = java.io.File(dir(), "$id.tmp.m4a")
+        val ok = runCatching { r.stop(); true }.getOrDefault(false)
+        r.release()
+        return if (ok && tmp.length() > 0) tmp.renameTo(file(id).also { it.delete() }) else { tmp.delete(); false }
+    }
+
+    fun cancelRecording() {
+        recorder?.let { runCatching { it.stop() }; it.release() }
+        recordingId?.let { java.io.File(dir(), "$it.tmp.m4a").delete() }
+        recorder = null; recordingId = null
+    }
+
+    /** Uses an audio file the parent picked (for example a qari's recording) as this dua's voice. */
+    fun importFrom(id: String, uri: android.net.Uri): Boolean = runCatching {
+        context.contentResolver.openInputStream(uri)!!.use { input -> file(id).outputStream().use { input.copyTo(it) } }
+        has(id)
+    }.getOrDefault(false)
+
+    fun remove(id: String) { stopPlaying(); file(id).delete() }
+
+    fun stopPlaying() { player?.let { runCatching { it.stop() }; it.release() }; player = null }
+
+    fun release() { stopPlaying(); cancelRecording() }
+}
+
+/** Under each dua: add a parent's voice (record or choose a file), or play / re-record / remove it. */
+@androidx.compose.runtime.Composable
+fun DuaVoicePanel(item: SupplicationItem, store: DuaVoiceStore, hasVoice: Boolean, onChanged: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var recording by androidx.compose.runtime.remember(item.id) { androidx.compose.runtime.mutableStateOf(false) }
+    var message by androidx.compose.runtime.remember(item.id) { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    androidx.compose.runtime.DisposableEffect(item.id) { onDispose { if (store.isRecording) store.cancelRecording() } }
+
+    fun start() {
+        recording = store.startRecording(item.id)
+        message = if (recording) null else "Could not start the microphone."
+    }
+    val micPermission = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { granted -> if (granted) start() else message = "Allow the microphone to record a voice." }
+    val pickFile = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    ) { uri -> if (uri != null) { message = if (store.importFrom(item.id, uri)) "Voice added." else "Could not use that file."; onChanged() } }
+
+    androidx.compose.material3.Card(
+        modifier = androidx.compose.ui.Modifier.fillMaxWidth().testTag("dua_voice_panel"),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
+        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = Color(0xFFFFFBF0)),
+        border = androidx.compose.foundation.BorderStroke(1.dp, item.accentColor.copy(alpha = 0.4f))
+    ) {
+        androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(14.dp)) {
+            androidx.compose.material3.Text("🎙️ Parent's voice", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = 14.sp)
+            androidx.compose.material3.Text(
+                when {
+                    recording -> "Recording… recite the dua, then tap Stop."
+                    hasVoice -> "Your voice plays when your child taps this dua."
+                    else -> "No voice yet. Record yourself (or choose an audio file) so your child can listen."
+                },
+                fontSize = 12.sp, color = Color(0xFF5D6B7A)
+            )
+            androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.height(10.dp))
+            androidx.compose.foundation.layout.Row(
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                modifier = androidx.compose.ui.Modifier.fillMaxWidth()
+            ) {
+                val mod = androidx.compose.ui.Modifier.weight(1f)
+                when {
+                    recording -> androidx.compose.material3.Button(
+                        onClick = { recording = false; message = if (store.stopRecording()) "Voice saved." else "Nothing was recorded."; onChanged() },
+                        modifier = mod.testTag("dua_voice_stop"),
+                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFFC62828))
+                    ) { androidx.compose.material3.Text("⏹ Stop") }
+                    hasVoice -> {
+                        androidx.compose.material3.Button(
+                            onClick = { store.play(item.id) }, modifier = mod.testTag("dua_voice_play"),
+                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = item.accentColor)
+                        ) { androidx.compose.material3.Text("▶ Play") }
+                        androidx.compose.material3.OutlinedButton(onClick = {
+                            if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) ==
+                                android.content.pm.PackageManager.PERMISSION_GRANTED) start()
+                            else micPermission.launch(android.Manifest.permission.RECORD_AUDIO)
+                        }, modifier = mod.testTag("dua_voice_rerecord")) { androidx.compose.material3.Text("🎙️ Again") }
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = { store.remove(item.id); message = "Voice removed."; onChanged() },
+                            modifier = mod.testTag("dua_voice_remove")
+                        ) { androidx.compose.material3.Text("🗑 Remove") }
+                    }
+                    else -> {
+                        androidx.compose.material3.Button(onClick = {
+                            if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) ==
+                                android.content.pm.PackageManager.PERMISSION_GRANTED) start()
+                            else micPermission.launch(android.Manifest.permission.RECORD_AUDIO)
+                        }, modifier = mod.testTag("dua_voice_add"),
+                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = item.accentColor)
+                        ) { androidx.compose.material3.Text("🎙️ Add voice") }
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = { pickFile.launch(arrayOf("audio/*")) },
+                            modifier = mod.testTag("dua_voice_file")
+                        ) { androidx.compose.material3.Text("📁 Choose file") }
+                    }
+                }
+            }
+            message?.let {
+                androidx.compose.material3.Text(it, fontSize = 12.sp, color = Color(0xFF2E7D32),
+                    modifier = androidx.compose.ui.Modifier.padding(top = 6.dp))
+            }
+        }
     }
 }
