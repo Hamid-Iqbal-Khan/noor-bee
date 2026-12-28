@@ -3,6 +3,7 @@ package com.hamidiqbal.noorbee
 import android.speech.tts.TextToSpeech
 import java.util.Locale
 import kotlinx.coroutines.launch
+import androidx.lifecycle.lifecycleScope
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -70,7 +71,8 @@ class MainActivity : ComponentActivity() {
                     val activeUser by viewModel.activeUser.collectAsState()
                     val activeProfile by viewModel.currentProfile.collectAsState()
                     val allProfiles by viewModel.allProfiles.collectAsState()
-                    val uiScope = rememberCoroutineScope()
+                    // screen changes must happen on the main thread, after the database has answered
+                    val uiScope = this@MainActivity.lifecycleScope
                     val progressHistory by viewModel.currentProfileProgress.collectAsState()
                     val unlockedOutfits by viewModel.currentProfileOutfits.collectAsState()
                     val selectedWord by viewModel.selectedWord.collectAsState()
@@ -123,7 +125,7 @@ class MainActivity : ComponentActivity() {
                                         if (com.hamidiqbal.noorbee.account.FirstRunSignIn.shouldShow(this@MainActivity)) {
                                             navController.navigate("signin")
                                         } else {
-                                            uiScope.launch {
+                                            uiScope.launch(kotlinx.coroutines.Dispatchers.Main) {
                                                 if (viewModel.profilesNow().isEmpty()) askAddChild = true
                                                 else navController.navigate("dashboard")
                                             }
@@ -139,7 +141,7 @@ class MainActivity : ComponentActivity() {
                             composable("signin") {
                                 var askAddChild by remember { mutableStateOf(false) }
                                 com.hamidiqbal.noorbee.account.SignInScreen(onDone = {
-                                    uiScope.launch {
+                                    uiScope.launch(kotlinx.coroutines.Dispatchers.Main) {
                                         if (viewModel.profilesNow().isEmpty()) askAddChild = true
                                         else navController.navigate("dashboard") { popUpTo("splash") { inclusive = true } }
                                     }

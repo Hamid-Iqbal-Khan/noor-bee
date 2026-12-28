@@ -176,7 +176,8 @@ class NoorBeeViewModel(application: Application) : AndroidViewModel(application)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     /** The profiles as saved right now (the list above starts empty until the database answers). */
-    suspend fun profilesNow(): List<ChildProfile> = repository.allProfiles.first()
+    suspend fun profilesNow(): List<ChildProfile> =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { repository.allProfiles.first() }
 
     private val _currentProfile = MutableStateFlow<ChildProfile?>(null)
     val currentProfile: StateFlow<ChildProfile?> = _currentProfile.asStateFlow()
