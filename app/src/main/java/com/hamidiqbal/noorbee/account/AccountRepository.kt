@@ -51,6 +51,8 @@ class AccountRepository private constructor(private val appContext: Context) {
     val profile: StateFlow<ParentProfile?> = _profile
 
     init {
+        // known straight away (Firebase keeps the sign-in on the phone), not only after the first callback
+        _user.value = auth?.currentUser
         auth?.addAuthStateListener { _user.value = it.currentUser }
     }
 

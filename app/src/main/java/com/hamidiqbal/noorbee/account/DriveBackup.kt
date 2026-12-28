@@ -114,7 +114,11 @@ object DriveBackup {
             }
         }
         withContext(Dispatchers.IO) { BackupArchive.restore(context, bytes) }
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("driveOn", true).commit()
+        // the app restarts next: remember that sign-in is done and the backup is in use,
+        // so the restarted app goes straight to the restored progress
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean("driveOn", true).putBoolean("signin_seen", true)
+            .putLong("lastBackup", System.currentTimeMillis()).commit()
         restartApp(context)
     }
 

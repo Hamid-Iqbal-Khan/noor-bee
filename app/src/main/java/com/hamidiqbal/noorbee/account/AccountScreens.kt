@@ -186,6 +186,7 @@ fun rememberDriveController(): DriveController {
 
 @Composable
 fun RestoreDialog(c: DriveController, onRestoreSkipped: () -> Unit = {}) {
+    val context = LocalContext.current
     val f = c.found ?: return
     AlertDialog(
         onDismissRequest = {},
@@ -193,7 +194,7 @@ fun RestoreDialog(c: DriveController, onRestoreSkipped: () -> Unit = {}) {
         title = { Text("Welcome back!", fontWeight = FontWeight.Bold) },
         text = { Text("We found your Noor Bee progress in Google Drive, saved ${driveDate(f.modifiedTime)}. Bring it back to this phone?") },
         confirmButton = {
-            Button(onClick = { c.run(DriveAction.RESTORE) }, colors = ButtonDefaults.buttonColors(containerColor = Green),
+            Button(onClick = { FirstRunSignIn.markSeen(context); c.run(DriveAction.RESTORE) }, colors = ButtonDefaults.buttonColors(containerColor = Green),
                 modifier = Modifier.testTag("restore_yes")) { Text("Restore my progress") }
         },
         dismissButton = { TextButton(onClick = { c.skipRestore(); onRestoreSkipped() }) { Text("Start fresh") } },
