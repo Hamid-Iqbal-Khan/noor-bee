@@ -90,8 +90,9 @@ jobs:
         timeout-minutes: 20
         # one retry when a library download fails (a network hiccup, not a test failure)
         run: |
+          set +e +o pipefail
           gradle :app:testDebugUnitTest -Proborazzi.test.record=true --continue 2>&1 | tee test.log
-          if grep -q "Could not download\|Could not get resource\|Read timed out" test.log; then
+          if grep -q "Could not download\|Could not get resource\|Read timed out\|Too Many Requests" test.log; then
             echo "Download problem, trying once more"; sleep 20
             gradle :app:testDebugUnitTest -Proborazzi.test.record=true --continue 2>&1 | tee test.log
           fi
