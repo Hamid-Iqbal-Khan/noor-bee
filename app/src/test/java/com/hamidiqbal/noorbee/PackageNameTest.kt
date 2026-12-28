@@ -13,7 +13,7 @@ class PackageNameTest {
   @Test fun `base package is com hamidiqbal noorbee`() {
     assertEquals("com.hamidiqbal.noorbee", MainActivity::class.java.`package`!!.name)
     assertTrue(gradle.contains("namespace = \"com.hamidiqbal.noorbee\""))
-    val stray = File("src").walkTopDown().filter { it.isFile && it.extension == "kt" }
+    val stray = File("src").walkTopDown().filter { it.isFile && it.extension == "kt" && it.name != "PackageNameTest.kt" }
       .filter { it.readText().contains("com.example") }.map { it.path }.toList()
     assertTrue("old package still used in $stray", stray.isEmpty())
   }

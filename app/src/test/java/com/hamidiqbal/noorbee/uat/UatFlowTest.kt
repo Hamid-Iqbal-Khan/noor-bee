@@ -98,11 +98,18 @@ class UatFlowTest {
 
   private fun goBack() { rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }; step() }
 
+  /** First start now asks "Add your child's name?" before the setup screen. */
+  private fun acceptAddChild() {
+    if (rule.onAllNodes(hasTestTag("add_child_yes"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()) {
+      rule.onNode(hasTestTag("add_child_yes"), useUnmergedTree = true).performClick(); step(2_000)
+    }
+  }
+
   @Test fun firstRun_createProfile_thenVisitEverySection() {
     rule.mainClock.autoAdvance = false
     waitTag("splash_screen_container"); shot("01_splash")
 
-    clickTag("submit_button"); step(2_000)
+    clickTag("submit_button"); step(2_000); acceptAddChild()
     // New installs go to profile setup; if a profile already exists the app goes straight to the dashboard.
     if (rule.onAllNodes(hasTestTag("child_setup_screen"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()) {
       shot("02_setup")
@@ -145,7 +152,7 @@ class UatFlowTest {
   @Test fun saveProfile_doubleTap_createsOnlyOneProfile() {
     rule.mainClock.autoAdvance = false
     waitTag("splash_screen_container")
-    clickTag("submit_button")
+    clickTag("submit_button"); step(1_000); acceptAddChild()
     waitTag("child_setup_screen")
     rule.onNode(hasTestTag("username_input")).performTextInput("Adam")
     val save = rule.onNode(hasTestTag("save_profile_button"))
