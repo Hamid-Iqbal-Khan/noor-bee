@@ -155,20 +155,16 @@ class UatFlowTest {
     clickText("Level 1: First words"); step(1_500); waitTag("arabic_words_root"); shot("07d_arabic_words"); goBack()
   }
 
-  @Test fun saveProfile_doubleTap_createsOnlyOneProfile() {
+  @Test fun firstStart_opensHomeAsGuest_withoutAskingForAName() {
     rule.mainClock.autoAdvance = false
     waitTag("splash_screen_container")
-    clickTag("submit_button"); step(1_000); acceptAddChild()
-    waitTag("child_setup_screen")
-    rule.onNode(hasTestTag("username_input")).performTextInput("Adam")
-    val save = rule.onNode(hasTestTag("save_profile_button"))
-    try { save.performScrollTo() } catch (_: AssertionError) {}
-    save.performClick(); save.performClick() // impatient double tap
-    step(3_000)
+    clickTag("submit_button"); step(1_000); acceptAddChild(); step(2_000)
+    waitTag("home_dashboard_screen")
     val dao = NoorBeeDatabase.getDatabase(ApplicationProvider.getApplicationContext()).dao
     val count = runBlocking { dao.getAllProfilesFlow().first().size }
-    assertEquals("profiles after a double tap on Save", 1, count)
+    assertEquals("one guest profile after the first start", 1, count)
   }
+
 }
 
 /** Settings a parent changes must survive an app restart. */
