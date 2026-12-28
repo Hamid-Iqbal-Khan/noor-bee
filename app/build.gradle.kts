@@ -10,7 +10,7 @@ plugins {
 
 android {
     // word recordings are played straight from the APK, so keep them uncompressed
-    androidResources { noCompress += "ogg" }
+    androidResources { noCompress += listOf("ogg", "mp4") }
   namespace = "com.hamidiqbal.noorbee"
   compileSdk { version = release(36) { minorApiLevel = 1 } }
 

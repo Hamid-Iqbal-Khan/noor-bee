@@ -114,9 +114,12 @@ tap_text "The alphabet"; sleep 3; shot 42_english_alphabet; adb shell input keye
 tap_text "2: Blending"; sleep 2; tap_text "Short a"; sleep 3; shot 43_english_blending; adb shell input keyevent 4; sleep 1
 adb shell input keyevent 4; sleep 2
 tap_text "My Stickers"; sleep 2; shot 07_stickers; adb shell input keyevent 4; sleep 2
-for k in 1 2 3 4; do adb shell input swipe 540 900 540 2000 200; sleep 1; done
+for k in 1 2 3 4; do adb shell input swipe 540 1200 540 2000 200; sleep 1; done
+adb shell cmd statusbar collapse >/dev/null 2>&1 || true
 tap_text "Today:"; sleep 2; shot 47_today_report; adb shell input keyevent 4; sleep 2
-for k in 1 2 3 4; do adb shell input swipe 540 900 540 2000 200; sleep 1; done
+adb shell cmd statusbar collapse >/dev/null 2>&1 || true; sleep 1
+for k in 1 2 3 4; do adb shell input swipe 540 1200 540 2000 200; sleep 1; done
+adb shell cmd statusbar collapse >/dev/null 2>&1 || true
 tap_text "Hello,"; sleep 2; shot 48a_profile_window
 tap_text "Share Noor Bee"; sleep 2; shot 48_share_apps; adb shell input keyevent 4; sleep 2
 tap_text "Level 1: First words"; sleep 3; shot 44_arabic_words_level1

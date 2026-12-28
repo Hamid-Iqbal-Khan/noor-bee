@@ -119,7 +119,7 @@ class UatFlowTest {
       rule.onNode(hasTestTag("username_input")).performTextInput("Aisha")
       clickTag("save_profile_button"); step(3_000)
     }
-    waitTag("home_dashboard_screen"); dismissGuide(); shot("03_dashboard")
+    waitTag("home_dashboard_screen"); step(); dismissGuide(); step(); dismissGuide(); shot("03_dashboard")
     // the Today card opens the parent report of what was studied today
     clickTag("today_badge"); waitTag("study_report"); shot("03b_today_report"); clickTag("study_report_close")
     waitTag("home_dashboard_screen")
