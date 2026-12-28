@@ -88,7 +88,13 @@ jobs:
       - name: Unit + Robolectric/Roborazzi tests
         if: always()
         timeout-minutes: 20
-        run: gradle :app:testDebugUnitTest -Proborazzi.test.record=true --continue 2>&1 | tee test.log
+        # one retry when a library download fails (a network hiccup, not a test failure)
+        run: |
+          gradle :app:testDebugUnitTest -Proborazzi.test.record=true --continue 2>&1 | tee test.log
+          if grep -q "Could not download\|Could not get resource\|Read timed out" test.log; then
+            echo "Download problem, trying once more"; sleep 20
+            gradle :app:testDebugUnitTest -Proborazzi.test.record=true --continue 2>&1 | tee test.log
+          fi
       - name: Lint
         if: always()
         run: gradle :app:lintDebug --continue 2>&1 | tee lint.log || true
