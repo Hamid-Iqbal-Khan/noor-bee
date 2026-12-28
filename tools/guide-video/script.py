@@ -11,7 +11,7 @@ SCENES = [
  ("quran", "05_quran", "Quran", "Read the Quran, with translation and recitation."),
  ("duas", "04_duas", "Daily Duas", "Daily Duas has the six Kalimas and everyday duas, with their meanings."),
  ("english", "41_english_reading_stage1", "English", "English starts with the alphabet, and grows to reading."),
- ("profile", "03_dashboard", "Your profile", "Tap your child's name at the top. Here you find profiles, your parent account and privacy, and Share Noor Bee."),
+ ("profile", "03_dashboard", "Your profile", "Tap your child's name at the top. Here you find profiles, your parent account and privacy, Share Noor Bee, and this guide."),
  ("share", None, "Share Noor Bee", "Share the app with family and friends, with one tap."),
- ("outro", None, "Happy learning!", "Tap Guide any time to watch this again. Happy learning!"),
+ ("outro", None, "Happy learning!", "To watch this guide again, tap your child's name, then How to use Noor Bee. Happy learning!"),
 ]

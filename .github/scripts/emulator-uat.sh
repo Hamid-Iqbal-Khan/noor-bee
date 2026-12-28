@@ -121,6 +121,8 @@ adb shell cmd statusbar collapse >/dev/null 2>&1 || true; sleep 1
 for k in 1 2 3 4; do adb shell input swipe 540 1200 540 2000 200; sleep 1; done
 adb shell cmd statusbar collapse >/dev/null 2>&1 || true
 tap_text "Hello,"; sleep 2; shot 48a_profile_window
+tap_text "How to use Noor Bee"; sleep 4; shot 48b_guide_from_profile; tap_text "Close"; sleep 1
+tap_text "Hello,"; sleep 2
 tap_text "Share Noor Bee"; sleep 2; shot 48_share_apps; adb shell input keyevent 4; sleep 2
 tap_text "Level 1: First words"; sleep 3; shot 44_arabic_words_level1
 tap_text "Fruits"; sleep 3; shot 45_arabic_card_front

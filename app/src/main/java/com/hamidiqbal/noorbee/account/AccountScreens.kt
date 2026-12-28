@@ -220,8 +220,6 @@ fun SignInScreen(onDone: () -> Unit) {
     val context = LocalContext.current
     val repo = remember { AccountRepository.get(context) }
     val drive = rememberDriveController()
-    var gatePassed by remember { mutableStateOf(false) }
-    var gateFor by remember { mutableStateOf<(() -> Unit)?>(null) }
     var signedIn by remember { mutableStateOf(false) }
     drive.onFinished = { action, _ -> if (action == DriveAction.CHECK) { FirstRunSignIn.markSeen(context); onDone() } }
 
@@ -258,7 +256,7 @@ fun SignInScreen(onDone: () -> Unit) {
             } else {
                 SignInPanel(
                     repo = repo,
-                    beforeSignIn = { action -> if (gatePassed) action() else { gateFor = action } },
+                    beforeSignIn = { action -> action() },
                     onSignedIn = { signedIn = true },
                 )
                 Spacer(Modifier.height(14.dp))
@@ -272,9 +270,6 @@ fun SignInScreen(onDone: () -> Unit) {
         }
     }
 
-    gateFor?.let { action ->
-        ParentGateDialog(onPassed = { gatePassed = true; gateFor = null; action() }, onDismiss = { gateFor = null })
-    }
     RestoreDialog(drive, onRestoreSkipped = { FirstRunSignIn.markSeen(context); onDone() })
 }
 

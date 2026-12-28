@@ -253,16 +253,6 @@ fun HomeDashboardScreen(
                     }
                 },
                 actions = {
-                    TextButton(
-                        onClick = { showTutorialDialog = true },
-                        modifier = Modifier.testTag("app_tutorial_button")
-                    ) {
-                        Text(
-                            text = "▶ Guide",
-                            fontWeight = FontWeight.Bold,
-                            color = DeepNavy
-                        )
-                    }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MinimalWhite)
             )
@@ -855,7 +845,8 @@ fun HomeDashboardScreen(
                             if (!showAddSiblingPanel) {
                                 item { ProfileQuickActions(
                                     onOpenAccount = { showProfileManager = false; onOpenAccount() },
-                                    onShare = { showProfileManager = false; showShareApps = true }
+                                    onShare = { showProfileManager = false; showShareApps = true },
+                                    onGuide = { showProfileManager = false; showTutorialDialog = true }
                                 ) }
                             }
                             if (showAddSiblingPanel) {
@@ -1444,7 +1435,7 @@ private fun rememberProfilePhoto(path: String): androidx.compose.ui.graphics.Ima
 
 /** Top of the profile window: the parent's account (sign-in, privacy, backup) and sharing the app. */
 @Composable
-private fun ProfileQuickActions(onOpenAccount: () -> Unit, onShare: () -> Unit) {
+private fun ProfileQuickActions(onOpenAccount: () -> Unit, onShare: () -> Unit, onGuide: () -> Unit) {
     val context = LocalContext.current
     val repo = remember { com.hamidiqbal.noorbee.account.AccountRepository.get(context) }
     val user by repo.user.collectAsState()
@@ -1484,6 +1475,22 @@ private fun ProfileQuickActions(onOpenAccount: () -> Unit, onShare: () -> Unit) 
                     Text("Send the app to family and friends", fontSize = 12.sp, color = Color(0xFF6D4C41))
                 }
                 Text("›", fontSize = 22.sp, color = Color(0xFF5D4037))
+            }
+        }
+        Card(
+            onClick = onGuide,
+            modifier = Modifier.fillMaxWidth().testTag("app_tutorial_button"),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFE3F2FD)),
+            shape = RoundedCornerShape(16.dp)
+        ) {
+            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("▶️", fontSize = 22.sp)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("How to use Noor Bee", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF0D47A1))
+                    Text("Watch the 1-minute guide video", fontSize = 12.sp, color = Color(0xFF1565C0))
+                }
+                Text("›", fontSize = 22.sp, color = Color(0xFF0D47A1))
             }
         }
     }

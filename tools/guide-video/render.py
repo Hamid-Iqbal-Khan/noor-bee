@@ -73,14 +73,14 @@ def share_card(caption, step):
     img.paste(logo, ((W - 300) // 2, 400), m)
     # the message friends receive
     bx0, by0, bx1 = 110, 820, W - 110
-    lines = ["Assalamu alaikum! Try Noor Bee", "Qaida, Quran, duas and English", "for kids. Free on Google Play:"]
+    lines = ["Assalamu alaikum! Try Noor Bee", "Qaida, Quran, duas and English", "for kids. Free on Google Play."]
     f = ImageFont.truetype(SANS, 46); fl = ImageFont.truetype(SANS_B, 48)
     by1 = by0 + 80 + 70 * len(lines) + 90
     d.rounded_rectangle([bx0 + 8, by0 + 12, bx1 + 8, by1 + 12], 44, fill=(214, 196, 150))
     d.rounded_rectangle([bx0, by0, bx1, by1], 44, fill=(220, 248, 198))
     for i, t in enumerate(lines):
         d.text((bx0 + 50, by0 + 60 + 70 * i), t, font=f, fill=(40, 40, 40))
-    d.text((bx0 + 50, by0 + 70 + 70 * len(lines)), "noorbee.hamidiqbal.com", font=fl, fill=(25, 103, 210))
+    d.text((bx0 + 50, by0 + 70 + 70 * len(lines)), "Noor Bee", font=fl, fill=(25, 103, 210))
     ff = ImageFont.truetype(SANS_B, 44)
     for i, (t, c) in enumerate([("WhatsApp", (37, 211, 102)), ("Messages", (66, 133, 244)), ("More…", (120, 120, 120))]):
         cx = 220 + i * 320
@@ -140,13 +140,13 @@ def main():
             step += 1
             img = share_card(caption, step)
         elif shot is None:
-            img = title_card(caption, "Qaida · Quran · Duas · English" if sid == "intro" else "noorbee.hamidiqbal.com")
+            img = title_card(caption, "Qaida · Quran · Duas · English" if sid == "intro" else "Free on Google Play")
         else:
             step += 1
             extra = {}
             if sid == "profile":
                 extra = dict(highlight=(20, 135, 700, 265),
-                             callout=["Children's profiles", "Parent account & privacy", "Share Noor Bee"])
+                             callout=["Children's profiles", "Parent account & privacy", "Share Noor Bee", "How to use Noor Bee"])
             img = phone_scene(os.path.join(SHOTS, shot + ".png"), caption, step, **extra)
         still = os.path.join(OUT, f"{sid}.jpg"); img.save(still, quality=92)
         # padded narration for this scene
