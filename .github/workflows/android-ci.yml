@@ -151,6 +151,27 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      # A ready-booted emulator is cached, so later runs skip the slow first boot.
+      - name: Emulator cache
+        uses: actions/cache@v4
+        id: avd-cache
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-34-google_apis-pixel_6-v1
+      - name: Create the emulator once (snapshot for the cache)
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: echo "Emulator snapshot saved for the cache"
       - name: Smoke + monkey test on emulator (API 34, Pixel)
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -158,8 +179,10 @@ jobs:
           arch: x86_64
           target: google_apis
           profile: pixel_6
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: UAT_FULL=${{ (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[full]')) && '1' || '0' }} bash .github/scripts/emulator-uat.sh
+          script: UAT_FULL=${{ (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[full-emulator]')) && '1' || '0' }} bash .github/scripts/emulator-uat.sh
       - name: Add emulator results to the release
         if: always()
         env:
