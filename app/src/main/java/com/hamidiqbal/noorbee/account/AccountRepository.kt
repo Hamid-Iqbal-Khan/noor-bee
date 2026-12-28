@@ -41,8 +41,8 @@ data class ParentProfile(
 /** Firebase sign-in (Google or email) and the parent profile document. */
 class AccountRepository private constructor(private val appContext: Context) {
 
-    private val auth: FirebaseAuth? by lazy { AccountConfig.firebase(appContext)?.let { FirebaseAuth.getInstance(it) } }
-    private val db: FirebaseFirestore? by lazy { AccountConfig.firebase(appContext)?.let { FirebaseFirestore.getInstance(it) } }
+    private val auth: FirebaseAuth? by lazy { runCatching { AccountConfig.firebase(appContext)?.let { FirebaseAuth.getInstance(it) } }.getOrNull() }
+    private val db: FirebaseFirestore? by lazy { runCatching { AccountConfig.firebase(appContext)?.let { FirebaseFirestore.getInstance(it) } }.getOrNull() }
 
     private val _user = MutableStateFlow<FirebaseUser?>(null)
     val user: StateFlow<FirebaseUser?> = _user
@@ -150,7 +150,7 @@ class AccountRepository private constructor(private val appContext: Context) {
         )
         if (!existing.exists()) {
             first["createdAt"] = FieldValue.serverTimestamp()
-            first["name"] = displayName
+            first["name"] = displayName.ifBlank { u.displayName.orEmpty() }
         }
         ref.set(first, SetOptions.merge()).await()
         loadProfile()

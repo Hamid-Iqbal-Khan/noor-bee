@@ -119,7 +119,9 @@ class MainActivity : ComponentActivity() {
                                 }
                                 SplashScreen(
                                     onStartClick = {
-                                        if (allProfiles.isEmpty()) {
+                                        if (com.hamidiqbal.noorbee.account.FirstRunSignIn.shouldShow(this@MainActivity)) {
+                                            navController.navigate("signin")
+                                        } else if (allProfiles.isEmpty()) {
                                             askAddChild = true
                                         } else {
                                             navController.navigate("dashboard")
@@ -129,6 +131,25 @@ class MainActivity : ComponentActivity() {
                                         navController.navigate("parent")
                                     }
                                 )
+                            }
+
+                            // FIRST-OPEN SIGN-IN (Google or email, or Skip for now)
+                            composable("signin") {
+                                var askAddChild by remember { mutableStateOf(false) }
+                                com.hamidiqbal.noorbee.account.SignInScreen(onDone = {
+                                    if (allProfiles.isEmpty()) askAddChild = true
+                                    else navController.navigate("dashboard") { popUpTo("splash") { inclusive = true } }
+                                })
+                                if (askAddChild) {
+                                    AddChildPrompt(
+                                        onAddChild = { askAddChild = false; navController.navigate("setup") },
+                                        onSkip = {
+                                            askAddChild = false
+                                            viewModel.createChildProfile(GUEST_PROFILE_NAME, "", 6, 1, "bee_default")
+                                            navController.navigate("dashboard") { popUpTo("splash") { inclusive = true } }
+                                        }
+                                    )
+                                }
                             }
 
                             // PROFILE SETUP SCREEN
@@ -193,7 +214,8 @@ class MainActivity : ComponentActivity() {
                                     },
                                     onLevelChanged = { newLevel ->
                                         viewModel.updateLevel(newLevel)
-                                    }
+                                    },
+                                    onOpenAccount = { navController.navigate("account") }
                                 )
                             }
 

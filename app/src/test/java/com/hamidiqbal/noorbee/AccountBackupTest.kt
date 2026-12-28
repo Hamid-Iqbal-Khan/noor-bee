@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.hamidiqbal.noorbee.account.AccountConfig
 import com.hamidiqbal.noorbee.account.BackupArchive
@@ -54,6 +55,18 @@ class AccountBackupTest {
     compose.onNodeWithTag("parent_gate_answer").performTextInput("1")
     compose.onNodeWithTag("parent_gate_ok").performClick()
     assertFalse(passed)
+  }
+
+  @Test
+  fun `sign-in screen offers Google, email and skip`() {
+    var done = false
+    compose.setContent { com.hamidiqbal.noorbee.account.SignInScreen(onDone = { done = true }) }
+    compose.onNodeWithTag("google_sign_in").assertIsDisplayed()
+    compose.onNodeWithTag("use_email").performClick()
+    compose.onNodeWithTag("email_field").assertIsDisplayed()
+    compose.onNodeWithTag("signin_skip").performScrollTo().performClick()
+    assertTrue(done)
+    assertFalse(com.hamidiqbal.noorbee.account.FirstRunSignIn.shouldShow(app))
   }
 
   @Test

@@ -42,10 +42,12 @@ adb shell am force-stop com.google.android.apps.nexuslauncher || true
 adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1 || true
 adb shell am start -n "$PKG/com.hamidiqbal.noorbee.MainActivity" >/dev/null 2>&1; sleep 3
 tap_text "Wait"; sleep 1  # dismiss a system "isn't responding" dialog on slow CI emulators, if any
-tap_text "Learn!"; shot 01b_add_child_prompt
+tap_text "Learn!"; sleep 2; shot 01a_signin
+tap_text "Use email instead"; sleep 1; shot 01c_signin_email; adb shell input keyevent 111; sleep 1
+tap_text "Skip for now"; sleep 2; shot 01b_add_child_prompt
 tap_text "Add child"; shot 02_after_start
 tap_text "Child's Name"; adb shell input text "Aisha"; adb shell input keyevent 111; sleep 1
-tap_text "Let's Go"; sleep 2; tap_text "Got it!"; shot 03_dashboard
+tap_text "Let's Go"; sleep 4; shot 03a_guide_video; tap_text "Close"; sleep 1; shot 03_dashboard
 # Noorani Qaida (Urdu-medium Arabic course): English | Urdu selector, Urdu row = Stage 1 / Stage 2
 tap_text "اردو"; sleep 2; shot 10_dashboard_urdu
 tap_text "مرحلہ ۲: جوڑ"; sleep 3; shot 15_qaida_stage2_home
@@ -114,7 +116,9 @@ adb shell input keyevent 4; sleep 2
 tap_text "My Stickers"; sleep 2; shot 07_stickers; adb shell input keyevent 4; sleep 2
 for k in 1 2 3 4; do adb shell input swipe 540 900 540 2000 200; sleep 1; done
 tap_text "Today:"; sleep 2; shot 47_today_report; adb shell input keyevent 4; sleep 2
-tap_text " Share"; sleep 2; shot 48_share_apps; adb shell input keyevent 4; sleep 2
+for k in 1 2 3 4; do adb shell input swipe 540 900 540 2000 200; sleep 1; done
+tap_text "Hello,"; sleep 2; shot 48a_profile_window
+tap_text "Share Noor Bee"; sleep 2; shot 48_share_apps; adb shell input keyevent 4; sleep 2
 tap_text "Level 1: First words"; sleep 3; shot 44_arabic_words_level1
 tap_text "Fruits"; sleep 3; shot 45_arabic_card_front
 adb shell input tap 540 1100; sleep 2; shot 46_arabic_card_back
@@ -126,7 +130,7 @@ adb shell settings put system user_rotation 0; sleep 2
 adb shell am force-stop "$PKG"; adb shell am start -W -n "$PKG/com.hamidiqbal.noorbee.MainActivity" >> emu/start.txt 2>&1; sleep 6; shot 09_restart
 # Fresh install, skip adding a child: goes straight to the dashboard as a guest
 adb shell pm clear "$PKG" >/dev/null 2>&1; adb shell am start -W -n "$PKG/com.hamidiqbal.noorbee.MainActivity" >> emu/start.txt 2>&1; sleep 6
-tap_text "Learn!"; tap_text "Skip"; sleep 2; tap_text "Got it!"; shot 49_skip_dashboard
+tap_text "Learn!"; sleep 2; tap_text "Skip for now"; sleep 2; tap_text "Skip"; sleep 4; tap_text "Close"; shot 49_skip_dashboard
 # Stress: random input
 adb shell monkey -p "$PKG" --pct-syskeys 0 --pct-appswitch 0 --throttle 100 -s 42 -v 1500 > emu/monkey.txt 2>&1
 sleep 2; shot 10_after_monkey

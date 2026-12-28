@@ -3,6 +3,7 @@ package com.hamidiqbal.noorbee.account
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.PickVisualMediaRequest
@@ -90,9 +91,194 @@ fun ParentGateDialog(onPassed: () -> Unit, onDismiss: () -> Unit) {
     )
 }
 
-// ---------------- Account screen ----------------
+// ---------------- Google Drive steps (shared by sign-in and the profile screen) ----------------
 
-private enum class DriveAction { CHECK, BACKUP, RESTORE, DELETE_ACCOUNT }
+enum class DriveAction { CHECK, BACKUP, RESTORE, DELETE_ACCOUNT }
+
+/** Runs Drive backup steps; shows Google's permission sheet the first time. */
+class DriveController internal constructor(
+    private val context: Context,
+    private val scope: kotlinx.coroutines.CoroutineScope,
+    private val repo: AccountRepository,
+) {
+    var busy by mutableStateOf(false)
+    var message by mutableStateOf<String?>(null)
+    /** An earlier backup found right after sign-in: the restore question is open while this is set. */
+    var found by mutableStateOf<DriveBackupInfo?>(null)
+    var lastBackup by mutableLongStateOf(DriveBackup.lastBackup(context))
+    /** Called when a step ends: the action and whether it went through. */
+    var onFinished: (DriveAction, Boolean) -> Unit = { _, _ -> }
+    internal var launchConsent: (IntentSenderRequest) -> Unit = {}
+    private var token: String? = null
+    private var pending: DriveAction? = null
+
+    fun run(action: DriveAction, givenToken: String? = token) {
+        busy = true
+        scope.launch {
+            var ok = false
+            try {
+                val t = givenToken ?: DriveBackup.accessToken(context)
+                token = t
+                when (action) {
+                    DriveAction.CHECK -> {
+                        val f = DriveBackup.find(t)
+                        if (f != null && f.sizeBytes > 0) { found = f; busy = false; return@launch }
+                        DriveBackup.backupNow(context, t); lastBackup = DriveBackup.lastBackup(context)
+                        message = "Google Drive backup is on ✅"
+                    }
+                    DriveAction.BACKUP -> {
+                        DriveBackup.backupNow(context, t); lastBackup = DriveBackup.lastBackup(context)
+                        message = "Progress saved to your Google Drive ✅"
+                    }
+                    DriveAction.RESTORE -> {
+                        val info = found ?: DriveBackup.find(t) ?: throw IllegalStateException("No backup found in this Google Drive.")
+                        message = "Restoring… the app will restart."
+                        DriveBackup.restore(context, t, info)
+                    }
+                    DriveAction.DELETE_ACCOUNT -> {
+                        runCatching { DriveBackup.delete(t) }
+                        DriveBackup.turnOff(context)
+                        repo.deleteAccount(context)
+                        message = "Your account and its backup were deleted."
+                    }
+                }
+                ok = true
+            } catch (e: DriveConsentNeeded) {
+                pending = action
+                launchConsent(IntentSenderRequest.Builder(e.pendingIntent.intentSender).build())
+                return@launch
+            } catch (e: Exception) {
+                message = AccountRepository.friendlyError(e)
+            }
+            busy = false
+            onFinished(action, ok)
+        }
+    }
+
+    internal fun consentResult(data: Intent?) {
+        val t = DriveBackup.tokenFromConsent(context, data)
+        val action = pending
+        if (t != null && action != null) run(action, t)
+        else {
+            busy = false
+            message = "Google Drive wasn't connected, so progress isn't backed up yet."
+            action?.let { onFinished(it, false) }
+        }
+    }
+
+    /** The parent chose not to restore: keep the old backup safe (no automatic backup over it). */
+    fun skipRestore() {
+        found = null
+        DriveBackup.turnOff(context)
+        message = "Not restored. Your old backup is kept. Tap \"Back up now\" later to replace it with this phone's progress."
+    }
+}
+
+@Composable
+fun rememberDriveController(): DriveController {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val c = remember { DriveController(context, scope, AccountRepository.get(context)) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { c.consentResult(it.data) }
+    c.launchConsent = { launcher.launch(it) }
+    return c
+}
+
+@Composable
+fun RestoreDialog(c: DriveController, onRestoreSkipped: () -> Unit = {}) {
+    val f = c.found ?: return
+    AlertDialog(
+        onDismissRequest = {},
+        icon = { Text("📚", fontSize = 30.sp) },
+        title = { Text("Welcome back!", fontWeight = FontWeight.Bold) },
+        text = { Text("We found your Noor Bee progress in Google Drive, saved ${driveDate(f.modifiedTime)}. Bring it back to this phone?") },
+        confirmButton = {
+            Button(onClick = { c.run(DriveAction.RESTORE) }, colors = ButtonDefaults.buttonColors(containerColor = Green),
+                modifier = Modifier.testTag("restore_yes")) { Text("Restore my progress") }
+        },
+        dismissButton = { TextButton(onClick = { c.skipRestore(); onRestoreSkipped() }) { Text("Start fresh") } },
+    )
+}
+
+// ---------------- First-open sign-in ----------------
+
+object FirstRunSignIn {
+    private const val PREFS = "noorbee_backup"
+    /** Shown once: on the first start after install (or after this update), until signed in or skipped. */
+    fun shouldShow(context: Context): Boolean = runCatching {
+        AccountConfig.enabled && AccountRepository.get(context).enabled && AccountRepository.get(context).user.value == null &&
+            !context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("signin_seen", false)
+    }.getOrDefault(false)
+
+    fun markSeen(context: Context) =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("signin_seen", true).apply()
+}
+
+/** The first screen after the welcome: one tap with Google, or email; a small "Skip for now". */
+@Composable
+fun SignInScreen(onDone: () -> Unit) {
+    val context = LocalContext.current
+    val repo = remember { AccountRepository.get(context) }
+    val drive = rememberDriveController()
+    var gatePassed by remember { mutableStateOf(false) }
+    var gateFor by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var signedIn by remember { mutableStateOf(false) }
+    drive.onFinished = { action, _ -> if (action == DriveAction.CHECK) { FirstRunSignIn.markSeen(context); onDone() } }
+
+    LaunchedEffect(signedIn) {
+        if (signedIn) drive.run(DriveAction.CHECK, null)
+    }
+
+    Box(
+        Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFFFFE082), Cream)))
+            .systemBarsPadding().testTag("signin_screen"),
+    ) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Spacer(Modifier.height(12.dp))
+            Box(Modifier.clip(RoundedCornerShape(50)).background(Green).padding(horizontal = 22.dp, vertical = 6.dp)) {
+                Text("السَّلَامُ عَلَيْكُمْ", color = Color(0xFFFFE082), fontSize = 24.sp)
+            }
+            Spacer(Modifier.height(18.dp))
+            Image(androidx.compose.ui.res.painterResource(com.hamidiqbal.noorbee.R.drawable.noor_bee_logo), null,
+                Modifier.size(120.dp).clip(RoundedCornerShape(28.dp)))
+            Spacer(Modifier.height(14.dp))
+            Text("Welcome to Noor Bee", fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = Brown, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(6.dp))
+            Text("Parents, sign in once to keep your child's progress safe. If the phone changes or the app is reinstalled, it all comes back.",
+                fontSize = 15.sp, color = Color(0xFF5D4037), textAlign = TextAlign.Center, lineHeight = 21.sp)
+            Spacer(Modifier.height(26.dp))
+
+            if (signedIn || drive.busy) {
+                CircularProgressIndicator(color = Green)
+                Spacer(Modifier.height(10.dp))
+                Text("Setting up your backup…", color = Brown)
+            } else {
+                SignInPanel(
+                    repo = repo,
+                    beforeSignIn = { action -> if (gatePassed) action() else { gateFor = action } },
+                    onSignedIn = { signedIn = true },
+                )
+                Spacer(Modifier.height(14.dp))
+                TextButton(onClick = { FirstRunSignIn.markSeen(context); onDone() }, modifier = Modifier.testTag("signin_skip")) {
+                    Text("Skip for now", color = Color(0xFF6D4C41), fontSize = 14.sp)
+                }
+            }
+            drive.message?.let { Spacer(Modifier.height(8.dp)); InfoCard(it) }
+            Spacer(Modifier.height(18.dp))
+            PrivacyNote(centered = true)
+        }
+    }
+
+    gateFor?.let { action ->
+        ParentGateDialog(onPassed = { gatePassed = true; gateFor = null; action() }, onDismiss = { gateFor = null })
+    }
+    RestoreDialog(drive, onRestoreSkipped = { FirstRunSignIn.markSeen(context); onDone() })
+}
+
+// ---------------- Profile & privacy screen ----------------
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -102,77 +288,28 @@ fun AccountScreen(onBackPressed: () -> Unit) {
     val user by repo.user.collectAsState()
     val profile by repo.profile.collectAsState()
     val scope = rememberCoroutineScope()
-    var busy by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf<String?>(null) }
+    val drive = rememberDriveController()
     var editing by remember { mutableStateOf(false) }
-    var backupFound by remember { mutableStateOf<DriveBackupInfo?>(null) }
-    var pendingToken by remember { mutableStateOf<String?>(null) }
-    var pendingAction by remember { mutableStateOf<DriveAction?>(null) }
-    var lastBackup by remember { mutableStateOf(DriveBackup.lastBackup(context)) }
     var confirmDelete by remember { mutableStateOf(false) }
     var checkedAfterSignIn by remember { mutableStateOf(false) }
-
-    // Runs a Drive step with a token; the consent sheet appears the first time.
-    lateinit var runDrive: (DriveAction, String?) -> Unit
-    val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
-        val token = DriveBackup.tokenFromConsent(context, result.data)
-        val action = pendingAction
-        if (token != null && action != null) runDrive(action, token)
-        else { busy = false; message = "Google Drive wasn't connected, so progress isn't backed up yet." }
-    }
-    runDrive = { action, givenToken ->
-        busy = true
-        scope.launch {
-            try {
-                val token = givenToken ?: DriveBackup.accessToken(context)
-                when (action) {
-                    DriveAction.CHECK -> {
-                        val found = DriveBackup.find(token)
-                        if (found != null && found.sizeBytes > 0) { backupFound = found; pendingToken = token }
-                        else { DriveBackup.backupNow(context, token); lastBackup = DriveBackup.lastBackup(context); message = "Google Drive backup is on ✅" }
-                    }
-                    DriveAction.BACKUP -> {
-                        DriveBackup.backupNow(context, token); lastBackup = DriveBackup.lastBackup(context)
-                        message = "Progress saved to your Google Drive ✅"
-                    }
-                    DriveAction.RESTORE -> {
-                        val info = backupFound ?: DriveBackup.find(token) ?: throw IllegalStateException("No backup found in this Google Drive.")
-                        message = "Restoring… the app will restart."
-                        DriveBackup.restore(context, token, info)
-                    }
-                    DriveAction.DELETE_ACCOUNT -> {
-                        runCatching { DriveBackup.delete(token) }
-                        DriveBackup.turnOff(context)
-                        repo.deleteAccount(context)
-                        message = "Your account and its backup were deleted."
-                    }
-                }
-            } catch (e: DriveConsentNeeded) {
-                pendingAction = action
-                consent.launch(IntentSenderRequest.Builder(e.pendingIntent.intentSender).build())
-                return@launch
-            } catch (e: Exception) {
-                message = AccountRepository.friendlyError(e)
-            }
-            busy = false
-        }
-    }
+    var saving by remember { mutableStateOf(false) }
+    val busy = drive.busy || saving
 
     LaunchedEffect(user?.uid) {
         if (user != null) runCatching { repo.loadProfile() }
     }
-    // Right after signing in: look for an earlier backup in this parent's Drive.
-    LaunchedEffect(user?.uid, profile?.isComplete) {
-        if (user != null && profile?.isComplete == true && !checkedAfterSignIn && !DriveBackup.isOn(context)) {
+    // Signed in here for the first time: look for an earlier backup in this parent's Drive.
+    LaunchedEffect(user?.uid, profile != null) {
+        if (user != null && profile != null && !checkedAfterSignIn && !DriveBackup.isOn(context)) {
             checkedAfterSignIn = true
-            runDrive(DriveAction.CHECK, null)
+            drive.run(DriveAction.CHECK, null)
         }
     }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Parent account ☁️", fontWeight = FontWeight.Bold, color = Brown) },
+                title = { Text("Profile & privacy 🔒", fontWeight = FontWeight.Bold, color = Brown) },
                 navigationIcon = {
                     IconButton(onClick = onBackPressed) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Brown) }
                 },
@@ -188,26 +325,29 @@ fun AccountScreen(onBackPressed: () -> Unit) {
         ) {
             when {
                 !repo.enabled -> InfoCard("Sign-in isn't available in this version yet.")
-                user == null -> SignInPanel(repo, busy, onBusy = { busy = it }, onMessage = { message = it })
+                user == null -> {
+                    Text("Sign in to keep your child's progress safe in your own Google Drive.", fontSize = 14.sp, color = Brown)
+                    SignInPanel(repo, beforeSignIn = { it() }, onSignedIn = {})
+                }
                 profile == null -> Box(Modifier.fillMaxWidth().padding(40.dp), Alignment.Center) { CircularProgressIndicator() }
-                editing || profile?.isComplete != true -> ProfileForm(
+                editing -> ProfileForm(
                     initial = profile!!, busy = busy,
                     onSave = { name, phone, photo ->
-                        busy = true
+                        saving = true
                         scope.launch {
-                            try { repo.saveProfile(name, phone, photo); editing = false; message = "Profile saved ✅" }
-                            catch (e: Exception) { message = AccountRepository.friendlyError(e) }
-                            busy = false
+                            try { repo.saveProfile(name, phone, photo); editing = false; drive.message = "Saved ✅" }
+                            catch (e: Exception) { drive.message = AccountRepository.friendlyError(e) }
+                            saving = false
                         }
                     },
-                    onCancel = if (profile?.isComplete == true) ({ editing = false }) else null,
+                    onCancel = { editing = false },
                 )
                 else -> {
                     ProfileCard(profile!!, onEdit = { editing = true })
                     BackupCard(
-                        lastBackup = lastBackup, busy = busy,
-                        onBackup = { runDrive(DriveAction.BACKUP, null) },
-                        onRestore = { backupFound = null; runDrive(DriveAction.RESTORE, null) },
+                        lastBackup = drive.lastBackup, busy = busy,
+                        onBackup = { drive.run(DriveAction.BACKUP) },
+                        onRestore = { drive.found = null; drive.run(DriveAction.RESTORE) },
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         OutlinedButton(onClick = { scope.launch { repo.signOut(context) } }, enabled = !busy) { Text("Sign out") }
@@ -217,78 +357,115 @@ fun AccountScreen(onBackPressed: () -> Unit) {
                     }
                 }
             }
-            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            message?.let { InfoCard(it) }
+            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Green)
+            drive.message?.let { InfoCard(it) }
             PrivacyNote()
         }
     }
 
-    backupFound?.let { found ->
-        if (pendingToken != null) AlertDialog(
-            onDismissRequest = { backupFound = null; busy = false },
-            title = { Text("Restore progress? 📚") },
-            text = { Text("We found a Noor Bee backup in your Google Drive from ${driveDate(found.modifiedTime)}. Restore it on this phone? Progress on this phone will be replaced.") },
-            confirmButton = { Button(onClick = { runDrive(DriveAction.RESTORE, pendingToken) }) { Text("Restore") } },
-            dismissButton = {
-                TextButton(onClick = {
-                    backupFound = null; busy = false
-                    message = "Not restored. Tap \"Back up now\" to save this phone's progress instead."
-                }) { Text("Not now") }
-            },
-        )
-    }
+    RestoreDialog(drive)
     if (confirmDelete) AlertDialog(
         onDismissRequest = { confirmDelete = false },
         title = { Text("Delete your account?") },
         text = { Text("This deletes your name, email, phone number and photo from Noor Bee, and the backup in your Google Drive. Progress on this phone stays. This can't be undone.") },
         confirmButton = {
-            Button(onClick = { confirmDelete = false; runDrive(DriveAction.DELETE_ACCOUNT, null) },
+            Button(onClick = { confirmDelete = false; drive.run(DriveAction.DELETE_ACCOUNT) },
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)) { Text("Delete") }
         },
         dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
     )
 }
 
+/** Google first (one tap); email folded away underneath. */
 @Composable
-private fun SignInPanel(repo: AccountRepository, busy: Boolean, onBusy: (Boolean) -> Unit, onMessage: (String?) -> Unit) {
+private fun SignInPanel(repo: AccountRepository, beforeSignIn: (() -> Unit) -> Unit, onSignedIn: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var info by remember { mutableStateOf<String?>(null) }
+    var showEmail by remember { mutableStateOf(false) }
+    var newAccount by remember { mutableStateOf(false) }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-    fun run(block: suspend () -> Unit) {
-        onBusy(true); onMessage(null)
+    var showPassword by remember { mutableStateOf(false) }
+    fun run(block: suspend () -> Unit) = beforeSignIn {
+        busy = true; error = null; info = null
         scope.launch {
-            try { block() } catch (e: Exception) { onMessage(AccountRepository.friendlyError(e)) }
-            onBusy(false)
+            try { block() } catch (e: Exception) { error = AccountRepository.friendlyError(e) }
+            busy = false
         }
     }
-    Text("Sign in to save your child's progress to your own Google Drive, so it comes back if the app is reinstalled.",
-        fontSize = 14.sp, color = Brown)
-    Button(
-        onClick = { run { repo.signInWithGoogle(context.findActivity() ?: error("No screen")) } },
-        enabled = !busy, modifier = Modifier.fillMaxWidth().height(52.dp).testTag("google_sign_in"),
-        colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Brown),
-        border = BorderStroke(1.dp, Color(0xFFDADCE0)), shape = RoundedCornerShape(26.dp),
-    ) { Text("G", fontWeight = FontWeight.ExtraBold, color = Color(0xFF4285F4), fontSize = 18.sp); Spacer(Modifier.width(10.dp)); Text("Continue with Google", fontWeight = FontWeight.Bold) }
 
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        HorizontalDivider(Modifier.weight(1f)); Text("  or with email  ", fontSize = 12.sp, color = Color.Gray); HorizontalDivider(Modifier.weight(1f))
+    Column(Modifier.fillMaxWidth().widthIn(max = 440.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Button(
+            onClick = { run { repo.signInWithGoogle(context.findActivity() ?: error("No screen")); onSignedIn() } },
+            enabled = !busy, modifier = Modifier.fillMaxWidth().height(56.dp).testTag("google_sign_in"),
+            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Brown),
+            border = BorderStroke(1.dp, Color(0xFFDADCE0)), shape = RoundedCornerShape(28.dp),
+            elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp),
+        ) {
+            GoogleG()
+            Spacer(Modifier.width(12.dp))
+            Text("Continue with Google", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        }
+
+        if (!showEmail) {
+            OutlinedButton(onClick = { showEmail = true }, enabled = !busy, shape = RoundedCornerShape(28.dp),
+                modifier = Modifier.fillMaxWidth().height(52.dp).testTag("use_email")) {
+                Text("✉️  Use email instead", fontWeight = FontWeight.SemiBold, color = Brown)
+            }
+        } else {
+            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(20.dp),
+                border = BorderStroke(1.dp, Color(0xFFEFE3C2)), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(if (newAccount) "Create an account" else "Sign in with email", fontWeight = FontWeight.Bold, color = Brown)
+                    OutlinedTextField(email, { email = it.trim() }, label = { Text("Email") }, singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = androidx.compose.ui.text.input.ImeAction.Next),
+                        modifier = Modifier.fillMaxWidth().testTag("email_field"))
+                    OutlinedTextField(password, { password = it }, label = { Text(if (newAccount) "New password (6+ letters or numbers)" else "Password") },
+                        singleLine = true,
+                        visualTransformation = if (showPassword) androidx.compose.ui.text.input.VisualTransformation.None else PasswordVisualTransformation(),
+                        trailingIcon = { TextButton(onClick = { showPassword = !showPassword }) { Text(if (showPassword) "Hide" else "Show", fontSize = 12.sp) } },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        modifier = Modifier.fillMaxWidth().testTag("password_field"))
+                    val ok = email.contains('@') && email.contains('.') && password.length >= 6
+                    Button(
+                        onClick = { run {
+                            if (newAccount) repo.createEmailAccount(email, password) else repo.signInWithEmail(email, password)
+                            onSignedIn()
+                        } },
+                        enabled = ok && !busy, modifier = Modifier.fillMaxWidth().height(48.dp).testTag("email_submit"),
+                        colors = ButtonDefaults.buttonColors(containerColor = Green), shape = RoundedCornerShape(24.dp),
+                    ) { Text(if (newAccount) "Create account" else "Sign in", fontWeight = FontWeight.Bold) }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { newAccount = !newAccount; error = null }) {
+                            Text(if (newAccount) "I have an account" else "New here? Create account", fontSize = 13.sp)
+                        }
+                        if (!newAccount) TextButton(onClick = {
+                            if (!email.contains('@')) error = "Type your email first."
+                            else run { repo.sendPasswordReset(email); info = "Password reset link sent to $email." }
+                        }) { Text("Forgot password?", fontSize = 13.sp) }
+                    }
+                }
+            }
+        }
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Green)
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp, textAlign = TextAlign.Center) }
+        info?.let { Text(it, color = Green, fontSize = 13.sp, textAlign = TextAlign.Center) }
     }
-    OutlinedTextField(email, { email = it.trim() }, label = { Text("Email") }, singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), modifier = Modifier.fillMaxWidth().testTag("email_field"))
-    OutlinedTextField(password, { password = it }, label = { Text("Password (6+ characters)") }, singleLine = true,
-        visualTransformation = PasswordVisualTransformation(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), modifier = Modifier.fillMaxWidth().testTag("password_field"))
-    val ok = email.contains('@') && password.length >= 6
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-        Button(onClick = { run { repo.signInWithEmail(email, password) } }, enabled = ok && !busy, modifier = Modifier.weight(1f),
-            colors = ButtonDefaults.buttonColors(containerColor = Green)) { Text("Sign in") }
-        OutlinedButton(onClick = { run { repo.createEmailAccount(email, password) } }, enabled = ok && !busy, modifier = Modifier.weight(1f)) { Text("Create account") }
-    }
-    TextButton(onClick = {
-        if (!email.contains('@')) onMessage("Type your email above first.")
-        else run { repo.sendPasswordReset(email); onMessage("We sent a password reset link to $email.") }
-    }, enabled = !busy) { Text("Forgot password?") }
+}
+
+/** The four-colour Google "G", drawn so no Google artwork is bundled. */
+@Composable
+private fun GoogleG() {
+    Text(
+        androidx.compose.ui.text.buildAnnotatedString {
+            withStyle(androidx.compose.ui.text.SpanStyle(color = Color(0xFF4285F4))) { append("G") }
+        },
+        fontWeight = FontWeight.ExtraBold, fontSize = 20.sp,
+    )
 }
 
 @Composable
@@ -340,7 +517,8 @@ private fun ProfileCard(p: ParentProfile, onEdit: () -> Unit) {
             Avatar(p.photo, p.name, 64)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(p.name, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = Brown)
+                Text(p.name.ifBlank { "Add your name" }, fontWeight = FontWeight.Bold, fontSize = 17.sp,
+                    color = if (p.name.isBlank()) Color.Gray else Brown)
                 Text(p.email, fontSize = 13.sp, color = Color.Gray)
                 if (p.phone.isNotBlank()) Text(p.phone, fontSize = 13.sp, color = Color.Gray)
             }
@@ -388,10 +566,10 @@ private fun InfoCard(text: String) {
 }
 
 @Composable
-private fun PrivacyNote() {
+private fun PrivacyNote(centered: Boolean = false) {
     Text(
         "Noor Bee keeps only your name, email, mobile number and photo, to know who you are. Your child's learning stays on this phone and in your own Google Drive. You can delete your account here at any time.",
-        fontSize = 11.sp, color = Color.Gray, textAlign = TextAlign.Start, lineHeight = 15.sp,
+        fontSize = 11.sp, color = Color.Gray, textAlign = if (centered) TextAlign.Center else TextAlign.Start, lineHeight = 15.sp,
     )
 }
 

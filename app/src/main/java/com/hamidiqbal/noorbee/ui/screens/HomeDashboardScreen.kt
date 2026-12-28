@@ -121,7 +121,8 @@ fun HomeDashboardScreen(
     onNavigateToEnglishCourse: (Int) -> Unit = {},  // English path: English reading course stage
     onOpenArabicTopic: (String) -> Unit = {},   // old Arabic path (still used by an Arabic-language profile)
     onNavigateToArabicWords: (Int) -> Unit = {},    // Arabic words course, level 1–6
-    onLevelChanged: (Int) -> Unit = {}
+    onLevelChanged: (Int) -> Unit = {},
+    onOpenAccount: () -> Unit = {}
 ) {
     var showParentGate by remember { mutableStateOf(false) }
     var showTodayReport by remember { mutableStateOf(false) }
@@ -142,10 +143,10 @@ fun HomeDashboardScreen(
     val prefs = remember { context.getSharedPreferences("NoorBeePrefs", android.content.Context.MODE_PRIVATE) }
     
     LaunchedEffect(Unit) {
-        val hasSeenTutorial = prefs.getBoolean("has_seen_tutorial_v1", false)
+        val hasSeenTutorial = prefs.getBoolean("has_seen_guide_video_v2", false)
         if (!hasSeenTutorial) {
             showTutorialDialog = true
-            prefs.edit().putBoolean("has_seen_tutorial_v1", true).apply()
+            prefs.edit().putBoolean("has_seen_guide_video_v2", true).apply()
         }
     }
 
@@ -253,17 +254,11 @@ fun HomeDashboardScreen(
                 },
                 actions = {
                     TextButton(
-                        onClick = { showShareApps = true },
-                        modifier = Modifier.testTag("share_apps_button")
-                    ) {
-                        Text(text = "📤 Share", fontWeight = FontWeight.Bold, color = DeepNavy)
-                    }
-                    TextButton(
                         onClick = { showTutorialDialog = true },
                         modifier = Modifier.testTag("app_tutorial_button")
                     ) {
                         Text(
-                            text = "Guide",
+                            text = "▶ Guide",
                             fontWeight = FontWeight.Bold,
                             color = DeepNavy
                         )
@@ -801,169 +796,7 @@ fun HomeDashboardScreen(
             }
 
             if (showTutorialDialog) {
-                AlertDialog(
-                    onDismissRequest = { showTutorialDialog = false },
-                    containerColor = Color.White,
-                    title = {
-                        Text(
-                            text = "App Guide & Tutorials 📚",
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF3E2723)
-                        )
-                    },
-                    text = {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(max = 400.dp)
-                                .verticalScroll(rememberScrollState())
-                        ) {
-                            Text(
-                                "Welcome to Noor Bee! Here's a quick guide to navigating the app:",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = Color.DarkGray,
-                                modifier = Modifier.padding(bottom = 12.dp)
-                            )
-                            
-                            val tutorials = listOf(
-                                "Profile 👤" to "Tap the avatar at the top left to switch kids or view progress.",
-                                "Language 🌍" to "Use the Language card to toggle between English and Arabic mode.",
-                                "Playroom 🧸" to "Dive into letter games, tracing, and phonics.",
-                                "Word Lab 🧠" to "Expand vocabulary with interactive word builder challenges.",
-                                "Daily Duas 🌙" to "Learn essential daily supplications with audio.",
-                                "Quran 🕌" to "Explore the 15-line Quran interface.",
-                                "Noor Bee 🐝" to "Tap the Bee character for interactive voice encouragement!",
-                                "Settings ⚙️" to "Parents can access settings at the bottom to configure speech and premium features."
-                            )
-                            
-                            tutorials.forEach { (title, desc) ->
-                                Row(
-                                    modifier = Modifier.padding(bottom = 12.dp)
-                                ) {
-                                    Text(
-                                        text = "• ",
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color(0xFFFFB300)
-                                    )
-                                    Column {
-                                        Text(
-                                            text = title,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color(0xFF3E2723)
-                                        )
-                                        Text(
-                                            text = desc,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = Color.DarkGray
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    },
-                    confirmButton = {
-                        TextButton(onClick = { showTutorialDialog = false }) {
-                            Text("Got it!", color = DeepNavy, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                )
-            }
-
-            // Math Security Bypass Dialog / Gate (Minimal Grey Dialog Design)
-            if (showParentGate) {
-                AlertDialog(
-                    onDismissRequest = { showParentGate = false },
-                    title = {
-                        Text(
-                            text = "Parent Lock Verification 🔒",
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontSize = 18.sp
-                        )
-                    },
-                    text = {
-                        Column {
-                            Text(
-                                "Safety verification question for profile managers and parents.",
-                                fontSize = 13.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(bottom = 12.dp)
-                            )
-                            
-                            // Math equation challenge (Minimalist grey card)
-                            Card(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                                shape = RoundedCornerShape(20.dp),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                            ) {
-                                Text(
-                                    text = "Solve: ${gateTask.first} + ${gateTask.second} = ?",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 18.sp,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    modifier = Modifier.padding(16.dp).fillMaxWidth(),
-                                    textAlign = TextAlign.Center
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.height(8.dp))
-
-                            OutlinedTextField(
-                                value = gateInput,
-                                onValueChange = {
-                                    gateInput = it
-                                    gateError = false
-                                },
-                                label = { Text("Enter Answer") },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth().testTag("parent_gate_input"),
-                                keyboardOptions = KeyboardOptions(
-                                    keyboardType = KeyboardType.Number,
-                                    imeAction = ImeAction.Done
-                                ),
-                                isError = gateError
-                            )
-
-                            if (gateError) {
-                                Text(
-                                    text = "Oops, incorrect! Try again, parent.",
-                                    color = MaterialTheme.colorScheme.error,
-                                    fontSize = 11.sp,
-                                    modifier = Modifier.padding(top = 4.dp)
-                                )
-                            }
-                        }
-                    },
-                    confirmButton = {
-                        Button(
-                            onClick = {
-                                if (gateInput.trim() == gateAns.toString()) {
-                                    showParentGate = false
-                                    gateInput = ""
-                                    onNavigateToParentPanel()
-                                } else {
-                                    gateError = true
-                                }
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = MinimalBlue),
-                            shape = RoundedCornerShape(28.dp)
-                        ) {
-                            Text("Verify", color = Color.White, fontWeight = FontWeight.Bold)
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { showParentGate = false }) {
-                            Text("Cancel", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
-                        }
-                    }
-                )
-            }
-
-
-
-            if (showTodayReport) {
-                StudyReportDialog(studyLog, urduUi, onDismiss = { showTodayReport = false })
+                GuideVideoDialog(onDismiss = { showTutorialDialog = false })
             }
 
             if (showShareApps) {
@@ -1019,6 +852,12 @@ fun HomeDashboardScreen(
                             verticalArrangement = Arrangement.spacedBy(16.dp),
                             modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp)
                         ) {
+                            if (!showAddSiblingPanel) {
+                                item { ProfileQuickActions(
+                                    onOpenAccount = { showProfileManager = false; onOpenAccount() },
+                                    onShare = { showProfileManager = false; showShareApps = true }
+                                ) }
+                            }
                             if (showAddSiblingPanel) {
                                 // Sub-module to ADD New Profile
                                 item {
@@ -1393,12 +1232,6 @@ fun HomeDashboardScreen(
                                     Text("+ New Sibling", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                 }
                                 TextButton(
-                                    onClick = { showProfileManager = false; showShareApps = true },
-                                    modifier = Modifier.weight(1f).testTag("profile_share_button")
-                                ) {
-                                    Text("📤 Share", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                }
-                                TextButton(
                                     onClick = { showProfileManager = false },
                                     modifier = Modifier.weight(1f)
                                 ) {
@@ -1606,4 +1439,52 @@ private fun rememberProfilePhoto(path: String): androidx.compose.ui.graphics.Ima
         }
     }
     return photo
+}
+
+
+/** Top of the profile window: the parent's account (sign-in, privacy, backup) and sharing the app. */
+@Composable
+private fun ProfileQuickActions(onOpenAccount: () -> Unit, onShare: () -> Unit) {
+    val context = LocalContext.current
+    val repo = remember { com.hamidiqbal.noorbee.account.AccountRepository.get(context) }
+    val user by repo.user.collectAsState()
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (com.hamidiqbal.noorbee.account.AccountConfig.enabled) {
+            Card(
+                onClick = onOpenAccount,
+                modifier = Modifier.fillMaxWidth().testTag("profile_account_button"),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFFE8F5E9)),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("🔒", fontSize = 22.sp)
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Parent account & privacy", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF1B5E20))
+                        Text(
+                            user?.email?.let { "Signed in: $it" } ?: "Sign in to back up progress",
+                            fontSize = 12.sp, color = Color(0xFF33691E), maxLines = 1, overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Text("›", fontSize = 22.sp, color = Color(0xFF1B5E20))
+                }
+            }
+        }
+        Card(
+            onClick = onShare,
+            modifier = Modifier.fillMaxWidth().testTag("profile_share_button"),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF8E1)),
+            shape = RoundedCornerShape(16.dp)
+        ) {
+            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("📤", fontSize = 22.sp)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Share Noor Bee", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF5D4037))
+                    Text("Send the app to family and friends", fontSize = 12.sp, color = Color(0xFF6D4C41))
+                }
+                Text("›", fontSize = 22.sp, color = Color(0xFF5D4037))
+            }
+        }
+    }
 }

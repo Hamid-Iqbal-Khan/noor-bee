@@ -93,13 +93,16 @@ class UatFlowTest {
 
   /** The dashboard opens an "App Guide" dialog on first visit; close it if shown. */
   private fun dismissGuide() {
-    if (rule.onAllNodes(hasText("Got it!")).fetchSemanticsNodes().isNotEmpty()) clickText("Got it!")
+    if (rule.onAllNodes(hasTestTag("guide_video_close")).fetchSemanticsNodes().isNotEmpty()) clickTag("guide_video_close")
   }
 
   private fun goBack() { rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }; step() }
 
   /** First start now asks "Add your child's name?" before the setup screen. */
   private fun acceptAddChild() {
+    if (rule.onAllNodes(hasTestTag("signin_skip"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()) {
+      rule.onNode(hasTestTag("signin_skip"), useUnmergedTree = true).performScrollTo().performClick(); step(2_000)
+    }
     if (rule.onAllNodes(hasTestTag("add_child_yes"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()) {
       rule.onNode(hasTestTag("add_child_yes"), useUnmergedTree = true).performClick(); step(2_000)
     }
