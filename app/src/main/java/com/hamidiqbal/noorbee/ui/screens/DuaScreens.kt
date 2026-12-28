@@ -589,7 +589,7 @@ fun DuaScreens(
                              text = if (isArabicLanguage) {
                                  "أذكار وأدعية جميلة لجميع المستويات! استمع بالآداب، ردد مع نورة النحلة، واجمع النجوم والعسل!"
                              } else {
-                                 "Beautiful supplications for all levels! Listen, repeat after Noor Bee, and collect stars & honey!"
+                                 "Beautiful supplications for all levels! Read the words and meaning, learn them by heart, and collect stars & honey!"
                              },
                              fontSize = 11.sp,
                              color = SlateGrey,

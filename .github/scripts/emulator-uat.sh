@@ -52,9 +52,9 @@ tap_text "Let's Go"; sleep 4; shot 03a_guide_video; tap_text "Close"; sleep 1; s
 # The full walk-through of every screen runs on manual runs or a commit with [full-emulator] in its message.
 if [ "${UAT_FULL:-0}" != 1 ]; then
   tap_text "Daily Duas"; sleep 2; shot 04_duas
-  tap_text "Fifth Kalima"; sleep 2; shot 04b_dua_detail
+  tap_text "Level 1"; sleep 1; tap_text "Fifth Kalima"; sleep 2; shot 04b_dua_detail
   adb shell input swipe 540 1900 540 700 300; sleep 1; shot 04c_dua_detail_scrolled
-  adb shell input keyevent 4; sleep 1; adb shell input keyevent 4; sleep 2
+  tap_text "✖"; sleep 1; adb shell input keyevent 4; sleep 2
   adb shell cmd statusbar collapse >/dev/null 2>&1 || true
   tap_text "Hello,"; sleep 2; shot 48a_profile_window; adb shell input keyevent 4; sleep 1
 else
