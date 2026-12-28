@@ -99,27 +99,6 @@ class MainActivity : ComponentActivity() {
                         ) {
                             // SPLASH SCREEN
                             composable("splash") {
-                                var askAddChild by remember { mutableStateOf(false) }
-                                if (askAddChild) {
-                                    AddChildPrompt(
-                                        onRestore = if (com.hamidiqbal.noorbee.account.AccountConfig.enabled) ({
-                                            askAddChild = false
-                                            navController.navigate("account")
-                                        }) else null,
-                                        onAddChild = {
-                                            askAddChild = false
-                                            navController.navigate("setup")
-                                        },
-                                        onSkip = {
-                                            askAddChild = false
-                                            // a guest profile: no gender, a middle age for lesson difficulty
-                                            viewModel.createChildProfile(GUEST_PROFILE_NAME, "", 6, 1, "bee_default")
-                                            navController.navigate("dashboard") {
-                                                popUpTo("splash") { inclusive = true }
-                                            }
-                                        }
-                                    )
-                                }
                                 // just restored from Google Drive: open straight on the restored home screen
                                 LaunchedEffect(Unit) {
                                     if (com.hamidiqbal.noorbee.account.DriveBackup.takeOpenHomeOnce(this@MainActivity) &&
@@ -132,8 +111,10 @@ class MainActivity : ComponentActivity() {
                                             navController.navigate("signin")
                                         } else {
                                             uiScope.launch(kotlinx.coroutines.Dispatchers.Main) {
-                                                if (viewModel.profilesNow().isEmpty()) askAddChild = true
-                                                else navController.navigate("dashboard")
+                                                // no child yet: start as a guest; the name is added later from the profile
+                                                if (viewModel.profilesNow().isEmpty())
+                                                    viewModel.createChildProfile(GUEST_PROFILE_NAME, "", 6, 1, "bee_default")
+                                                navController.navigate("dashboard")
                                             }
                                         }
                                     },
@@ -145,23 +126,13 @@ class MainActivity : ComponentActivity() {
 
                             // FIRST-OPEN SIGN-IN (Google or email, or Skip for now)
                             composable("signin") {
-                                var askAddChild by remember { mutableStateOf(false) }
                                 com.hamidiqbal.noorbee.account.SignInScreen(onDone = {
                                     uiScope.launch(kotlinx.coroutines.Dispatchers.Main) {
-                                        if (viewModel.profilesNow().isEmpty()) askAddChild = true
-                                        else navController.navigate("dashboard") { popUpTo("splash") { inclusive = true } }
+                                        if (viewModel.profilesNow().isEmpty())
+                                            viewModel.createChildProfile(GUEST_PROFILE_NAME, "", 6, 1, "bee_default")
+                                        navController.navigate("dashboard") { popUpTo("splash") { inclusive = true } }
                                     }
                                 })
-                                if (askAddChild) {
-                                    AddChildPrompt(
-                                        onAddChild = { askAddChild = false; navController.navigate("setup") },
-                                        onSkip = {
-                                            askAddChild = false
-                                            viewModel.createChildProfile(GUEST_PROFILE_NAME, "", 6, 1, "bee_default")
-                                            navController.navigate("dashboard") { popUpTo("splash") { inclusive = true } }
-                                        }
-                                    )
-                                }
                             }
 
                             // PROFILE SETUP SCREEN

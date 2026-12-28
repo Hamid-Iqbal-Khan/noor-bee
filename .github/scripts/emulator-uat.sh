@@ -44,10 +44,8 @@ adb shell am start -n "$PKG/com.hamidiqbal.noorbee.MainActivity" >/dev/null 2>&1
 tap_text "Wait"; sleep 1  # dismiss a system "isn't responding" dialog on slow CI emulators, if any
 tap_text "Learn!"; sleep 2; shot 01a_signin
 tap_text "Use email instead"; sleep 1; shot 01c_signin_email; adb shell input keyevent 111; sleep 1
-tap_text "Skip for now"; sleep 2; shot 01b_add_child_prompt
-tap_text "Add child"; shot 02_after_start
-tap_text "Child's Name"; adb shell input text "Aisha"; adb shell input keyevent 111; sleep 1
-tap_text "Let's Go"; sleep 4; shot 03a_guide_video; tap_text "Close"; sleep 1; shot 03_dashboard
+tap_text "Skip for now"; sleep 4; shot 03a_guide_video   # no child-name question: straight in as a guest
+tap_text "Close"; sleep 1; shot 03_dashboard
 # Quick run (every push): sign-in, dashboard, one dua opened and scrolled, restart, monkey.
 # The full walk-through of every screen runs on manual runs or a commit with [full-emulator] in its message.
 if [ "${UAT_FULL:-0}" != 1 ]; then
@@ -146,7 +144,7 @@ fi
 adb shell am force-stop "$PKG"; adb shell am start -W -n "$PKG/com.hamidiqbal.noorbee.MainActivity" >> emu/start.txt 2>&1; sleep 6; shot 09_restart
 # Fresh install, skip adding a child: goes straight to the dashboard as a guest
 adb shell pm clear "$PKG" >/dev/null 2>&1; adb shell am start -W -n "$PKG/com.hamidiqbal.noorbee.MainActivity" >> emu/start.txt 2>&1; sleep 6
-tap_text "Learn!"; sleep 2; tap_text "Skip for now"; sleep 2; tap_text "Skip"; sleep 4; tap_text "Close"; shot 49_skip_dashboard
+tap_text "Learn!"; sleep 2; tap_text "Skip for now"; sleep 4; tap_text "Close"; shot 49_skip_dashboard
 # Stress: random input
 adb shell monkey -p "$PKG" --pct-syskeys 0 --pct-appswitch 0 --throttle 100 -s 42 -v ${MONKEY_EVENTS:-1500} > emu/monkey.txt 2>&1
 sleep 2; shot 10_after_monkey
