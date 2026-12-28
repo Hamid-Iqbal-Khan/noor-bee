@@ -120,6 +120,12 @@ class MainActivity : ComponentActivity() {
                                         }
                                     )
                                 }
+                                // just restored from Google Drive: open straight on the restored home screen
+                                LaunchedEffect(Unit) {
+                                    if (com.hamidiqbal.noorbee.account.DriveBackup.takeOpenHomeOnce(this@MainActivity) &&
+                                        viewModel.profilesNow().isNotEmpty()
+                                    ) navController.navigate("dashboard")
+                                }
                                 SplashScreen(
                                     onStartClick = {
                                         if (com.hamidiqbal.noorbee.account.FirstRunSignIn.shouldShow(this@MainActivity)) {
@@ -552,15 +558,7 @@ class MainActivity : ComponentActivity() {
 
                             // PARENT ACCOUNT: sign-in, profile and Google Drive backup (behind a grown-ups check)
                             composable("account") {
-                                var passed by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-                                if (!passed) {
-                                    com.hamidiqbal.noorbee.account.ParentGateDialog(
-                                        onPassed = { passed = true },
-                                        onDismiss = { navController.popBackStack() }
-                                    )
-                                } else {
-                                    com.hamidiqbal.noorbee.account.AccountScreen(onBackPressed = { navController.popBackStack() })
-                                }
+                                com.hamidiqbal.noorbee.account.AccountScreen(onBackPressed = { navController.popBackStack() })
                             }
 
                             // PARENT PANEL

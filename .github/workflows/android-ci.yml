@@ -92,7 +92,10 @@ jobs:
       - name: Lint
         if: always()
         run: gradle :app:lintDebug --continue 2>&1 | tee lint.log || true
+      # The Play bundle is made only when asked: a commit with [play] in its message,
+      # or a manual run. Everyday fixes build the test APK only, which is faster.
       - name: Signed release bundle for Google Play (only when the upload key is set as a secret)
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[play]')
         env:
           UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}

@@ -118,7 +118,7 @@ object DriveBackup {
         // the app restarts next: remember that sign-in is done and the backup is in use,
         // so the restarted app goes straight to the restored progress
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putBoolean("driveOn", true).putBoolean("signin_seen", true)
+            .putBoolean("driveOn", true).putBoolean("signin_seen", true).putBoolean("open_home_once", true)
             .putLong("lastBackup", System.currentTimeMillis()).commit()
         restartApp(context)
     }
@@ -139,6 +139,14 @@ object DriveBackup {
 
     fun isOn(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("driveOn", false)
+
+    /** True once, on the start right after a restore: the app then opens straight on the home screen. */
+    fun takeOpenHomeOnce(context: Context): Boolean {
+        val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val v = p.getBoolean("open_home_once", false)
+        if (v) p.edit().putBoolean("open_home_once", false).apply()
+        return v
+    }
 
     fun markOn(context: Context) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("driveOn", true).apply()

@@ -93,7 +93,11 @@ fun ParentGateDialog(onPassed: () -> Unit, onDismiss: () -> Unit) {
 
 // ---------------- Google Drive steps (shared by sign-in and the profile screen) ----------------
 
-enum class DriveAction { CHECK, BACKUP, RESTORE, DELETE_ACCOUNT }
+enum class DriveAction {
+    /** Right after sign-in: bring back an earlier backup by itself when this phone has no children yet. */
+    AUTO_RESTORE,
+    CHECK, BACKUP, RESTORE, DELETE_ACCOUNT
+}
 
 /** Runs Drive backup steps; shows Google's permission sheet the first time. */
 class DriveController internal constructor(
@@ -120,6 +124,25 @@ class DriveController internal constructor(
                 val t = givenToken ?: DriveBackup.accessToken(context)
                 token = t
                 when (action) {
+                    DriveAction.AUTO_RESTORE -> {
+                        val f = DriveBackup.find(t)
+                        val children = DriveBackup.childCount(context)
+                        when {
+                            f != null && f.sizeBytes > 0 && children == 0 -> {
+                                message = "Bringing back your progress…"
+                                DriveBackup.restore(context, t, f)   // restarts the app into the restored progress
+                            }
+                            f != null && f.sizeBytes > 0 -> {
+                                // this phone already has its own progress: never replace it without asking
+                                message = "Your Google Drive has a backup. You can restore it from Profile & privacy."
+                            }
+                            children > 0 -> {
+                                DriveBackup.backupNow(context, t); lastBackup = DriveBackup.lastBackup(context)
+                                message = "Google Drive backup is on ✅"
+                            }
+                            else -> { DriveBackup.markOn(context); message = "Google Drive backup is on ✅" }
+                        }
+                    }
                     DriveAction.CHECK -> {
                         val f = DriveBackup.find(t)
                         if (f != null && f.sizeBytes > 0) { found = f; busy = false; return@launch }
@@ -224,10 +247,10 @@ fun SignInScreen(onDone: () -> Unit) {
     val repo = remember { AccountRepository.get(context) }
     val drive = rememberDriveController()
     var signedIn by remember { mutableStateOf(false) }
-    drive.onFinished = { action, _ -> if (action == DriveAction.CHECK) { FirstRunSignIn.markSeen(context); onDone() } }
+    drive.onFinished = { action, _ -> if (action == DriveAction.AUTO_RESTORE) { FirstRunSignIn.markSeen(context); onDone() } }
 
     LaunchedEffect(signedIn) {
-        if (signedIn) drive.run(DriveAction.CHECK, null)
+        if (signedIn) { FirstRunSignIn.markSeen(context); drive.run(DriveAction.AUTO_RESTORE, null) }
     }
 
     Box(
@@ -255,7 +278,7 @@ fun SignInScreen(onDone: () -> Unit) {
             if (signedIn || drive.busy) {
                 CircularProgressIndicator(color = Green)
                 Spacer(Modifier.height(10.dp))
-                Text("Setting up your backup…", color = Brown)
+                Text(drive.message ?: "Signing you in…", color = Brown, textAlign = TextAlign.Center)
             } else {
                 SignInPanel(
                     repo = repo,
@@ -271,7 +294,6 @@ fun SignInScreen(onDone: () -> Unit) {
         }
     }
 
-    RestoreDialog(drive, onRestoreSkipped = { FirstRunSignIn.markSeen(context); onDone() })
 }
 
 // ---------------- Profile & privacy screen ----------------
@@ -294,11 +316,12 @@ fun AccountScreen(onBackPressed: () -> Unit) {
     LaunchedEffect(user?.uid) {
         if (user != null) runCatching { repo.loadProfile() }
     }
-    // Signed in here for the first time: look for an earlier backup in this parent's Drive.
+    var confirmRestore by remember { mutableStateOf(false) }
+    // Signed in here (not on the first screen): bring back a backup by itself if this phone is empty.
     LaunchedEffect(user?.uid, profile != null) {
         if (user != null && profile != null && !checkedAfterSignIn && !DriveBackup.isOn(context)) {
             checkedAfterSignIn = true
-            drive.run(DriveAction.CHECK, null)
+            drive.run(DriveAction.AUTO_RESTORE, null)
         }
     }
 
@@ -343,7 +366,13 @@ fun AccountScreen(onBackPressed: () -> Unit) {
                     BackupCard(
                         lastBackup = drive.lastBackup, busy = busy,
                         onBackup = { drive.run(DriveAction.BACKUP) },
-                        onRestore = { drive.found = null; drive.run(DriveAction.RESTORE) },
+                        onRestore = {
+                            scope.launch {
+                                drive.found = null
+                                if (DriveBackup.childCount(context) > 0) confirmRestore = true
+                                else drive.run(DriveAction.RESTORE)
+                            }
+                        },
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         OutlinedButton(onClick = { scope.launch { repo.signOut(context) } }, enabled = !busy) { Text("Sign out") }
@@ -359,7 +388,16 @@ fun AccountScreen(onBackPressed: () -> Unit) {
         }
     }
 
-    RestoreDialog(drive)
+    if (confirmRestore) AlertDialog(
+        onDismissRequest = { confirmRestore = false },
+        title = { Text("Restore from Google Drive?") },
+        text = { Text("The progress on this phone will be replaced by your Google Drive backup. The app restarts when it's done.") },
+        confirmButton = {
+            Button(onClick = { confirmRestore = false; drive.run(DriveAction.RESTORE) },
+                colors = ButtonDefaults.buttonColors(containerColor = Green)) { Text("Restore") }
+        },
+        dismissButton = { TextButton(onClick = { confirmRestore = false }) { Text("Cancel") } },
+    )
     if (confirmDelete) AlertDialog(
         onDismissRequest = { confirmDelete = false },
         title = { Text("Delete your account?") },
