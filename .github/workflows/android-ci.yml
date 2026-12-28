@@ -5,13 +5,14 @@ name: Android CI (build, test, emulator UAT)
 # Everything (APK, screenshots, reports, logs) is attached to a GitHub
 # pre-release so it can be fetched without the Actions API.
 on:
-  workflow_dispatch:
+  workflow_dispatch:   # a manual run also does the full emulator walk-through
   push:
     branches: [kotlin-store-app]
     paths-ignore: ['**.md']
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: android-ci-${{ github.ref }}
@@ -114,6 +115,28 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: build-out, path: out }
+      # The APK and Play bundle are published as soon as they are built (about 10 minutes);
+      # the emulator results are added to the same release when that job finishes.
+      - name: Publish pre-release with APK + reports
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          VER=${{ steps.meta.outputs.version }}
+          TAG="noorbee-$VER"
+          gh release create "$TAG" out/* --target "${{ github.sha }}" --prerelease \
+            --title "NoorBee $VER (test build, ${{ steps.meta.outputs.sha }})" \
+            --notes "NoorBee $VER test APK (installs as 'Noor Bee'), the Play bundle and CI reports. Emulator results are added when that run finishes."
+      - name: Keep only the newest builds
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          KEEP_RELEASES: 5
+          # builds that went to Google Play are always kept
+          KEEP_TAGS: noorbee-3.110
+        run: bash .github/scripts/prune-builds.sh || true
 
   emulator:
     needs: build
@@ -136,17 +159,14 @@ jobs:
           target: google_apis
           profile: pixel_6
           disable-animations: true
-          script: bash .github/scripts/emulator-uat.sh
-      - name: Publish pre-release with APK + reports
+          script: UAT_FULL=${{ (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[full]')) && '1' || '0' }} bash .github/scripts/emulator-uat.sh
+      - name: Add emulator results to the release
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          SHA=${{ needs.build.outputs.sha }}
           zip -qr out/emulator.zip emu 2>/dev/null || true
-          VER=${{ needs.build.outputs.version }}
-          TAG="noorbee-$VER"
-          gh release create "$TAG" out/* --target "${{ github.sha }}" --prerelease \
-            --title "NoorBee $VER (test build, $SHA)" \
-            --notes "NoorBee $VER test APK (installs as 'Noor Bee'), plus CI reports. Signed with the fixed test key; not for Google Play. Download NoorBee-$VER.apk on the phone and open it."
+          TAG="noorbee-${{ needs.build.outputs.version }}"
+          gh release upload "$TAG" out/emulator.zip --clobber || \
+            gh release create "$TAG" out/* --target "${{ github.sha }}" --prerelease --title "NoorBee ${{ needs.build.outputs.version }}" --notes "Test build"

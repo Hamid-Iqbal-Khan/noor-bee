@@ -48,6 +48,16 @@ tap_text "Skip for now"; sleep 2; shot 01b_add_child_prompt
 tap_text "Add child"; shot 02_after_start
 tap_text "Child's Name"; adb shell input text "Aisha"; adb shell input keyevent 111; sleep 1
 tap_text "Let's Go"; sleep 4; shot 03a_guide_video; tap_text "Close"; sleep 1; shot 03_dashboard
+# Quick run (every push): sign-in, dashboard, one dua opened and scrolled, restart, monkey.
+# The full walk-through of every screen runs on manual runs or a commit with [full] in its message.
+if [ "${UAT_FULL:-0}" != 1 ]; then
+  tap_text "Daily Duas"; sleep 2; shot 04_duas
+  tap_text "Fifth Kalima"; sleep 2; shot 04b_dua_detail
+  adb shell input swipe 540 1900 540 700 300; sleep 1; shot 04c_dua_detail_scrolled
+  adb shell input keyevent 4; sleep 1; adb shell input keyevent 4; sleep 2
+  adb shell cmd statusbar collapse >/dev/null 2>&1 || true
+  tap_text "Hello,"; sleep 2; shot 48a_profile_window; adb shell input keyevent 4; sleep 1
+else
 # Noorani Qaida (Urdu-medium Arabic course): English | Urdu selector, Urdu row = Stage 1 / Stage 2
 tap_text "اردو"; sleep 2; shot 10_dashboard_urdu
 tap_text "مرحلہ ۲: جوڑ"; sleep 3; shot 15_qaida_stage2_home
@@ -132,6 +142,7 @@ adb shell input keyevent 4; sleep 1; adb shell input keyevent 4; sleep 2
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3; shot 08_landscape
 adb shell settings put system user_rotation 0; sleep 2
 # Process death / restart keeps data
+fi
 adb shell am force-stop "$PKG"; adb shell am start -W -n "$PKG/com.hamidiqbal.noorbee.MainActivity" >> emu/start.txt 2>&1; sleep 6; shot 09_restart
 # Fresh install, skip adding a child: goes straight to the dashboard as a guest
 adb shell pm clear "$PKG" >/dev/null 2>&1; adb shell am start -W -n "$PKG/com.hamidiqbal.noorbee.MainActivity" >> emu/start.txt 2>&1; sleep 6

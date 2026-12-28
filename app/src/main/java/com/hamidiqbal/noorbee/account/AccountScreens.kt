@@ -265,8 +265,6 @@ fun SignInScreen(onDone: () -> Unit) {
                 }
             }
             drive.message?.let { Spacer(Modifier.height(8.dp)); InfoCard(it) }
-            Spacer(Modifier.height(18.dp))
-            PrivacyNote(centered = true)
         }
     }
 

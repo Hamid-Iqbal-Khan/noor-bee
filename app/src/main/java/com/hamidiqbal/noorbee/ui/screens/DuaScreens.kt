@@ -6,6 +6,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -823,6 +825,7 @@ fun DuaScreens(
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(max = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * 0.9f)
                             .align(Alignment.BottomCenter)
                             .clickable(enabled = false) {}
                             .testTag("dua_player_overlay"),
@@ -833,7 +836,10 @@ fun DuaScreens(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(24.dp),
+                                .verticalScroll(rememberScrollState())
+                                .navigationBarsPadding()
+                                .padding(24.dp)
+                                .testTag("dua_detail_scroll"),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             // Drag handle
@@ -902,7 +908,8 @@ fun DuaScreens(
                                     modifier = Modifier.padding(20.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
-                                    if (item.id != "first_kalima") {
+                                    // only when a parent has recorded this dua: the app itself has no dua audio
+                                    if (hasVoice(item.id)) {
                                         Row(
                                             modifier = Modifier
                                                 .background(item.accentColor.copy(alpha = 0.12f), RoundedCornerShape(12.dp))
