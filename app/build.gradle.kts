@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.kotlin.compose)
@@ -26,7 +28,7 @@ android {
 
     // Parent sign-in (Firebase) settings. They are public by design (they ship inside every APK)
     // and live in firebase.properties at the repo root. Left blank, sign-in and Drive backup stay hidden.
-    val fb = java.util.Properties().apply {
+    val fb = Properties().apply {
       val f = rootProject.file("firebase.properties")
       if (f.exists()) f.inputStream().use { load(it) }
     }
