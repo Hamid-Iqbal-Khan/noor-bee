@@ -109,6 +109,9 @@ class UatFlowTest {
   }
 
   @Test fun firstRun_createProfile_thenVisitEverySection() {
+    // the first-visit guide video is checked by GuideVideo tests; keep it out of this walk-through
+    ApplicationProvider.getApplicationContext<Application>().getSharedPreferences("NoorBeePrefs", 0)
+      .edit().putBoolean("has_seen_guide_video_v2", true).commit()
     rule.mainClock.autoAdvance = false
     waitTag("splash_screen_container"); shot("01_splash")
 
