@@ -789,6 +789,10 @@ fun HomeDashboardScreen(
                 GuideVideoDialog(onDismiss = { showTutorialDialog = false })
             }
 
+            if (showTodayReport) {
+                StudyReportDialog(studyLog, urduUi, onDismiss = { showTodayReport = false })
+            }
+
             if (showShareApps) {
                 com.hamidiqbal.noorbee.share.ShareAppsDialog(urduUi, onDismiss = { showShareApps = false })
             }
