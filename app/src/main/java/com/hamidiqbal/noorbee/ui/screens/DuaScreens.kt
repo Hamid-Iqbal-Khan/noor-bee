@@ -587,7 +587,7 @@ fun DuaScreens(
                          Spacer(modifier = Modifier.height(4.dp))
                          Text(
                              text = if (isArabicLanguage) {
-                                 "أذكار وأدعية جميلة لجميع المستويات! استمع بالآداب، ردد مع نورة النحلة، واجمع النجوم والعسل!"
+                                 "أدعية جميلة لجميع المستويات! اقرأ الكلمات ومعناها، واحفظها، واجمع النجوم والعسل!"
                              } else {
                                  "Beautiful supplications for all levels! Read the words and meaning, learn them by heart, and collect stars & honey!"
                              },
