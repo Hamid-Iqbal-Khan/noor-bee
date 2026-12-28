@@ -123,7 +123,9 @@ class DriveController internal constructor(
                     DriveAction.CHECK -> {
                         val f = DriveBackup.find(t)
                         if (f != null && f.sizeBytes > 0) { found = f; busy = false; return@launch }
-                        DriveBackup.backupNow(context, t); lastBackup = DriveBackup.lastBackup(context)
+                        if (DriveBackup.childCount(context) > 0) {
+                            DriveBackup.backupNow(context, t); lastBackup = DriveBackup.lastBackup(context)
+                        } else DriveBackup.markOn(context)
                         message = "Google Drive backup is on ✅"
                     }
                     DriveAction.BACKUP -> {

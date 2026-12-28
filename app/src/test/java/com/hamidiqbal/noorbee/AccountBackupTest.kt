@@ -24,6 +24,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
 import kotlin.random.Random
+import kotlinx.coroutines.flow.first
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -101,6 +102,28 @@ class AccountBackupTest {
     BackupArchive.restore(app, zip)
     assertTrue(File(app.applicationInfo.dataDir, "shared_prefs/qaida_progress_1.xml").readText().contains("stage"))
     assertEquals(3, File(app.filesDir, "dua_voice/d1.m4a").length().toInt())
+  }
+
+  @Test
+  fun `children and their stars come back after restore`() = kotlinx.coroutines.runBlocking {
+    val db = com.hamidiqbal.noorbee.data.NoorBeeDatabase.getDatabase(app)
+    db.dao.insertProfile(com.hamidiqbal.noorbee.data.ChildProfile(name = "Aisha", age = 6, stars = 12))
+    assertEquals(1, com.hamidiqbal.noorbee.account.DriveBackup.childCount(app))
+
+    val zip = BackupArchive.create(app)
+    assertTrue(BackupArchive.read(zip).containsKey("databases/noor_bee_database"))
+
+    // a fresh install: no database at all
+    com.hamidiqbal.noorbee.data.NoorBeeDatabase.closeForRestore()
+    File(app.applicationInfo.dataDir, "databases").listFiles()?.forEach { it.delete() }
+    assertEquals(0, com.hamidiqbal.noorbee.account.DriveBackup.childCount(app))
+    com.hamidiqbal.noorbee.data.NoorBeeDatabase.closeForRestore()
+
+    BackupArchive.restore(app, zip)
+    val back = com.hamidiqbal.noorbee.data.NoorBeeDatabase.getDatabase(app).dao.getAllProfilesFlow().first()
+    assertEquals(listOf("Aisha"), back.map { it.name })
+    assertEquals(12, back.single().stars)
+    com.hamidiqbal.noorbee.data.NoorBeeDatabase.closeForRestore()
   }
 
   @Test

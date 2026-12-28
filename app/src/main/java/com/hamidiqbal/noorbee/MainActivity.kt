@@ -70,6 +70,7 @@ class MainActivity : ComponentActivity() {
                     val activeUser by viewModel.activeUser.collectAsState()
                     val activeProfile by viewModel.currentProfile.collectAsState()
                     val allProfiles by viewModel.allProfiles.collectAsState()
+                    val uiScope = rememberCoroutineScope()
                     val progressHistory by viewModel.currentProfileProgress.collectAsState()
                     val unlockedOutfits by viewModel.currentProfileOutfits.collectAsState()
                     val selectedWord by viewModel.selectedWord.collectAsState()
@@ -121,10 +122,11 @@ class MainActivity : ComponentActivity() {
                                     onStartClick = {
                                         if (com.hamidiqbal.noorbee.account.FirstRunSignIn.shouldShow(this@MainActivity)) {
                                             navController.navigate("signin")
-                                        } else if (allProfiles.isEmpty()) {
-                                            askAddChild = true
                                         } else {
-                                            navController.navigate("dashboard")
+                                            uiScope.launch {
+                                                if (viewModel.profilesNow().isEmpty()) askAddChild = true
+                                                else navController.navigate("dashboard")
+                                            }
                                         }
                                     },
                                     onParentSetupClick = {
@@ -137,8 +139,10 @@ class MainActivity : ComponentActivity() {
                             composable("signin") {
                                 var askAddChild by remember { mutableStateOf(false) }
                                 com.hamidiqbal.noorbee.account.SignInScreen(onDone = {
-                                    if (allProfiles.isEmpty()) askAddChild = true
-                                    else navController.navigate("dashboard") { popUpTo("splash") { inclusive = true } }
+                                    uiScope.launch {
+                                        if (viewModel.profilesNow().isEmpty()) askAddChild = true
+                                        else navController.navigate("dashboard") { popUpTo("splash") { inclusive = true } }
+                                    }
                                 })
                                 if (askAddChild) {
                                     AddChildPrompt(

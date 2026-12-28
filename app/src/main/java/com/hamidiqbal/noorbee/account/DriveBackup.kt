@@ -9,6 +9,7 @@ import com.google.android.gms.common.api.Scope
 import com.hamidiqbal.noorbee.BuildConfig
 import com.hamidiqbal.noorbee.data.NoorBeeDatabase
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -128,11 +129,19 @@ object DriveBackup {
             .execute().close()
     }
 
+    /** How many child profiles this phone has. */
+    suspend fun childCount(context: Context): Int = runCatching {
+        NoorBeeDatabase.getDatabase(context).dao.getAllProfilesFlow().first().size
+    }.getOrDefault(0)
+
     fun lastBackup(context: Context): Long =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong("lastBackup", 0)
 
     fun isOn(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("driveOn", false)
+
+    fun markOn(context: Context) =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("driveOn", true).apply()
 
     fun turnOff(context: Context) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("driveOn", false).apply()
@@ -141,6 +150,8 @@ object DriveBackup {
     suspend fun autoBackupIfDue(context: Context) {
         if (!AccountConfig.enabled || !isOn(context)) return
         if (System.currentTimeMillis() - lastBackup(context) < TimeUnit.HOURS.toMillis(6)) return
+        // never let an automatic backup of an empty phone replace a good backup
+        if (childCount(context) == 0) return
         runCatching { backupNow(context, accessToken(context, allowPrompt = false)) }
     }
 
@@ -180,7 +191,8 @@ object BackupArchive {
     /** Only these folders may be written back, so a bad file can never touch anything else. */
     fun isAllowedEntry(name: String): Boolean {
         if (name.contains("..") || name.startsWith("/") || name.contains('\\')) return false
-        return name == "databases/$DB_NAME" ||
+        return name == "databases/$DB_NAME" || name == "databases/$DB_NAME-wal" ||
+            (name.startsWith("files/profile_pics/") && !name.removePrefix("files/profile_pics/").contains('/') && name.length > "files/profile_pics/".length) ||
             (name.startsWith("shared_prefs/") && keepPrefs(name.removePrefix("shared_prefs/")) && !name.removePrefix("shared_prefs/").contains('/')) ||
             (name.startsWith("files/dua_voice/") && !name.removePrefix("files/dua_voice/").contains('/') && name.length > "files/dua_voice/".length)
     }
@@ -194,10 +206,14 @@ object BackupArchive {
         val dataDir = File(context.applicationInfo.dataDir)
         val files = mutableListOf<Pair<String, File>>()
         File(dataDir, "databases/$DB_NAME").takeIf { it.isFile }?.let { files += "databases/$DB_NAME" to it }
+        // recent changes can still be in the journal next to the database; SQLite reads it back on open
+        File(dataDir, "databases/$DB_NAME-wal").takeIf { it.isFile && it.length() > 0 }?.let { files += "databases/$DB_NAME-wal" to it }
         File(dataDir, "shared_prefs").listFiles()?.filter { it.isFile && keepPrefs(it.name) }?.sortedBy { it.name }
             ?.forEach { files += "shared_prefs/${it.name}" to it }
         File(context.filesDir, "dua_voice").listFiles()?.filter { it.isFile }?.sortedBy { it.name }
             ?.forEach { files += "files/dua_voice/${it.name}" to it }
+        File(context.filesDir, "profile_pics").listFiles()?.filter { it.isFile }?.sortedBy { it.name }
+            ?.forEach { files += "files/profile_pics/${it.name}" to it }
         return zip(files.map { (name, f) -> name to f.readBytes() })
     }
 
@@ -242,6 +258,7 @@ object BackupArchive {
         NoorBeeDatabase.closeForRestore()
         val dataDir = File(context.applicationInfo.dataDir)
         if (entries.containsKey("databases/$DB_NAME")) {
+            // the backup's own journal (if any) is written below; old ones must not be mixed in
             listOf("-wal", "-shm", "-journal").forEach { File(dataDir, "databases/$DB_NAME$it").delete() }
         }
         for ((name, data) in entries) {
