@@ -167,5 +167,11 @@ abstract class NoorBeeDatabase : RoomDatabase() {
                 instance
             }
         }
+
+        /** Closes the database so a Drive backup can replace its file (the app restarts right after). */
+        fun closeForRestore() = synchronized(this) {
+            INSTANCE?.close()
+            INSTANCE = null
+        }
     }
 }

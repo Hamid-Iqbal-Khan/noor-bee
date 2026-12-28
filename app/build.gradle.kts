@@ -23,6 +23,19 @@ android {
     versionName = "3.$norbyBuild"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+    // Parent sign-in (Firebase) settings. They are public by design (they ship inside every APK)
+    // and live in firebase.properties at the repo root. Left blank, sign-in and Drive backup stay hidden.
+    val fb = java.util.Properties().apply {
+      val f = rootProject.file("firebase.properties")
+      if (f.exists()) f.inputStream().use { load(it) }
+    }
+    fun fbValue(key: String) = (fb.getProperty(key) ?: System.getenv(key) ?: "").trim().replace("\"", "")
+    buildConfigField("String", "FIREBASE_API_KEY", "\"${fbValue("FIREBASE_API_KEY")}\"")
+    buildConfigField("String", "FIREBASE_APP_ID", "\"${fbValue("FIREBASE_APP_ID")}\"")
+    buildConfigField("String", "FIREBASE_APP_ID_TEST", "\"${fbValue("FIREBASE_APP_ID_TEST")}\"")
+    buildConfigField("String", "FIREBASE_PROJECT_ID", "\"${fbValue("FIREBASE_PROJECT_ID")}\"")
+    buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${fbValue("GOOGLE_WEB_CLIENT_ID")}\"")
   }
 
   signingConfigs {
@@ -106,6 +119,15 @@ dependencies {
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.kotlinx.coroutines.core)
   implementation(libs.okhttp)
+  // Parent sign-in, profile and Google Drive backup
+  implementation(platform(libs.firebase.bom))
+  implementation(libs.firebase.auth)
+  implementation(libs.firebase.firestore)
+  implementation(libs.androidx.credentials)
+  implementation(libs.androidx.credentials.play.services)
+  implementation(libs.googleid)
+  implementation(libs.play.services.auth)
+  implementation(libs.kotlinx.coroutines.play.services)
   // implementation(libs.play.services.location)
   testImplementation(libs.androidx.compose.ui.test.junit4)
   testImplementation(libs.androidx.core)

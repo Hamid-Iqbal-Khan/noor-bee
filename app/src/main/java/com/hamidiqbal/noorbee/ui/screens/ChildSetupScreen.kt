@@ -290,18 +290,26 @@ fun com.hamidiqbal.noorbee.data.ChildProfile.detailsLine(): String =
 
 /** Asked once, on first start: add a child now, or skip and start learning straight away. */
 @Composable
-fun AddChildPrompt(onAddChild: () -> Unit, onSkip: () -> Unit) {
+fun AddChildPrompt(onAddChild: () -> Unit, onSkip: () -> Unit, onRestore: (() -> Unit)? = null) {
     AlertDialog(
         onDismissRequest = onSkip,
         modifier = Modifier.testTag("add_child_prompt"),
         icon = { Text("🐝", fontSize = 32.sp) },
         title = { Text("Add your child's name?", fontWeight = FontWeight.Bold, textAlign = TextAlign.Center) },
         text = {
-            Text(
-                "Add a name and age so Noor Bee can greet your child and choose the right lessons. " +
-                    "You can also skip and add it later.",
-                textAlign = TextAlign.Center
-            )
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    "Add a name and age so Noor Bee can greet your child and choose the right lessons. " +
+                        "You can also skip and add it later.",
+                    textAlign = TextAlign.Center
+                )
+                if (onRestore != null) {
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedButton(onClick = onRestore, modifier = Modifier.testTag("add_child_restore")) {
+                        Text("☁️ Used Noor Bee before? Restore")
+                    }
+                }
+            }
         },
         confirmButton = {
             Button(onClick = onAddChild, modifier = Modifier.testTag("add_child_yes")) { Text("Add child") }

@@ -2,6 +2,7 @@ package com.hamidiqbal.noorbee
 
 import android.speech.tts.TextToSpeech
 import java.util.Locale
+import kotlinx.coroutines.launch
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -98,6 +99,10 @@ class MainActivity : ComponentActivity() {
                                 var askAddChild by remember { mutableStateOf(false) }
                                 if (askAddChild) {
                                     AddChildPrompt(
+                                        onRestore = if (com.hamidiqbal.noorbee.account.AccountConfig.enabled) ({
+                                            askAddChild = false
+                                            navController.navigate("account")
+                                        }) else null,
                                         onAddChild = {
                                             askAddChild = false
                                             navController.navigate("setup")
@@ -517,6 +522,19 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
 
+                            // PARENT ACCOUNT: sign-in, profile and Google Drive backup (behind a grown-ups check)
+                            composable("account") {
+                                var passed by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+                                if (!passed) {
+                                    com.hamidiqbal.noorbee.account.ParentGateDialog(
+                                        onPassed = { passed = true },
+                                        onDismiss = { navController.popBackStack() }
+                                    )
+                                } else {
+                                    com.hamidiqbal.noorbee.account.AccountScreen(onBackPressed = { navController.popBackStack() })
+                                }
+                            }
+
                             // PARENT PANEL
                             composable("parent") {
                                 val activeUserVal by viewModel.activeUser.collectAsState()
@@ -529,6 +547,7 @@ class MainActivity : ComponentActivity() {
                                     progressHistory = progressHistory,
                                     activeUser = activeUserVal,
                                     onBackPressed = { navController.popBackStack() },
+                                    onOpenAccount = { navController.navigate("account") },
                                     onAddChildClick = {
                                         navController.navigate("setup")
                                     },
@@ -557,6 +576,14 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // quiet Google Drive backup of progress (only once the parent has turned it on)
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            com.hamidiqbal.noorbee.account.DriveBackup.autoBackupIfDue(applicationContext)
         }
     }
 

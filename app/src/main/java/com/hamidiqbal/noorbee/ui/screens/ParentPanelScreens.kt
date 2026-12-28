@@ -52,6 +52,7 @@ fun ParentPanelScreens(
     activeUser: com.hamidiqbal.noorbee.data.User? = null,
     allUsers: List<com.hamidiqbal.noorbee.data.User> = emptyList(),
     onBackPressed: () -> Unit,
+    onOpenAccount: () -> Unit = {},
     onAddChildClick: () -> Unit,
     onSelectActiveProfile: (ChildProfile) -> Unit,
     onSpeechRateChange: (Float) -> Unit,
@@ -85,6 +86,24 @@ fun ParentPanelScreens(
                 .padding(padding)
                 .testTag("parent_panel_root")
         ) {
+            if (com.hamidiqbal.noorbee.account.AccountConfig.enabled) {
+                Card(
+                    onClick = onOpenAccount,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("open_account"),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFE8F5E9)),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("☁️", fontSize = 22.sp)
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Parent account & Google Drive backup", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF1B5E20))
+                            Text("Sign in with Google or email, keep progress safe", fontSize = 12.sp, color = Color(0xFF33691E))
+                        }
+                        Text("›", fontSize = 22.sp, color = Color(0xFF1B5E20))
+                    }
+                }
+            }
             // Nested Tabs navigation navigation
             ScrollableTabRow(
                 selectedTabIndex = when (activeSubTab) {
