@@ -460,12 +460,7 @@ private fun SignInPanel(repo: AccountRepository, beforeSignIn: (() -> Unit) -> U
 /** The four-colour Google "G", drawn so no Google artwork is bundled. */
 @Composable
 private fun GoogleG() {
-    Text(
-        androidx.compose.ui.text.buildAnnotatedString {
-            withStyle(androidx.compose.ui.text.SpanStyle(color = Color(0xFF4285F4))) { append("G") }
-        },
-        fontWeight = FontWeight.ExtraBold, fontSize = 20.sp,
-    )
+    Text("G", color = Color(0xFF4285F4), fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
 }
 
 @Composable
