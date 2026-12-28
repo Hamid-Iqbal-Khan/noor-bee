@@ -33,8 +33,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /** One of our apps on Google Play. Add more entries to [OurApps.all] as new apps go live. */
-data class OurApp(val name: String, val packageName: String, val emoji: String, val blurb: String) {
+data class OurApp(
+    val name: String,
+    val packageName: String,
+    val emoji: String,
+    val blurb: String,
+    /** Our own page for the app; it sends Android phones on to Google Play. Shared instead of the Play link. */
+    val webUrl: String? = null,
+) {
     val playUrl get() = "https://play.google.com/store/apps/details?id=$packageName"
+    /** The link people see when the app is shared. */
+    val shareUrl get() = webUrl ?: playUrl
 }
 
 object OurApps {
@@ -42,7 +51,8 @@ object OurApps {
     const val DEVELOPER = "Hamid Iqbal Khan"
     val developerUrl = "https://play.google.com/store/apps/developer?id=" + DEVELOPER.replace(' ', '+')
 
-    val noorBee = OurApp("Noor Bee", THIS_PACKAGE, "🐝", "Qaida, Quran, duas and English for kids")
+    val noorBee = OurApp("Noor Bee", THIS_PACKAGE, "🐝", "Qaida, Quran, duas and English for kids",
+        webUrl = "https://noorbee.hamidiqbal.com")
 
     /** Every app we publish. To list a new app, add a line here (name, package, emoji, one-line blurb). */
     val all: List<OurApp> = listOf(
@@ -53,7 +63,7 @@ object OurApps {
     val others get() = all.filter { it.packageName != THIS_PACKAGE }
 
     fun shareText(app: OurApp = noorBee) =
-        "Assalamu alaikum! Try ${app.name} ${app.emoji} – ${app.blurb}. Free on Google Play:\n${app.playUrl}"
+        "Assalamu alaikum! Try ${app.name} ${app.emoji} – ${app.blurb}. Free on Google Play:\n${app.shareUrl}"
 }
 
 fun shareApp(context: Context, app: OurApp = OurApps.noorBee) {

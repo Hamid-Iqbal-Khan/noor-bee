@@ -24,9 +24,11 @@ class ShareAppsTest {
   @get:Rule val compose = createComposeRule()
 
   @Test
-  fun `share text carries the Play Store link`() {
+  fun `share text carries our own link, never the Play package name`() {
     val text = OurApps.shareText()
-    assertTrue(text, text.contains("https://play.google.com/store/apps/details?id=com.aistudio.noorbee.newwhiteboard"))
+    assertTrue(text, text.contains("https://noorbee.hamidiqbal.com"))
+    assertTrue(text, !text.contains("aistudio"))
+    assertTrue(OurApps.noorBee.playUrl.endsWith("id=com.aistudio.noorbee.newwhiteboard"))
     assertTrue(OurApps.others.none { it.packageName == OurApps.THIS_PACKAGE })
   }
 
@@ -40,6 +42,6 @@ class ShareAppsTest {
     @Suppress("DEPRECATION")
     val inner = started.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)!!
     assertEquals(Intent.ACTION_SEND, inner.action)
-    assertTrue(inner.getStringExtra(Intent.EXTRA_TEXT)!!.contains("play.google.com/store/apps/details?id="))
+    assertTrue(inner.getStringExtra(Intent.EXTRA_TEXT)!!.contains("https://noorbee.hamidiqbal.com"))
   }
 }

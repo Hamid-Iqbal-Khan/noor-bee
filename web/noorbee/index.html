@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Noor Bee – Qaida, Quran, duas and English for kids</title>
+<meta name="description" content="Noor Bee is a free app for kids: Noorani Qaida in 11 stages, Quran with translation, daily duas with Urdu meanings, Arabic words and English in 8 levels.">
+<link rel="canonical" href="https://noorbee.hamidiqbal.com/">
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#FFC107">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://noorbee.hamidiqbal.com/">
+<meta property="og:title" content="Noor Bee 🐝 – Qaida, Quran, duas and English for kids">
+<meta property="og:description" content="Free on Google Play. Noorani Qaida, Quran with translation, daily duas with Urdu meanings, and English for kids.">
+<meta property="og:image" content="https://noorbee.hamidiqbal.com/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="google-play-app" content="app-id=com.aistudio.noorbee.newwhiteboard">
+<style>
+  :root { --honey:#FFC107; --brown:#3E2723; --green:#1B5E20; --cream:#FFF8DE; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--brown); background:var(--cream); }
+  header { text-align:center; padding:40px 20px 24px; background:linear-gradient(180deg,#FFE082,var(--cream)); }
+  .salam { display:inline-block; background:var(--green); color:#FFE082; border-radius:999px; padding:6px 22px; font-size:28px; font-family:"Noto Naskh Arabic","Amiri",serif; }
+  header img { width:128px; height:128px; border-radius:28px; margin:20px auto 8px; display:block; box-shadow:0 6px 20px rgba(0,0,0,.15); }
+  h1 { margin:8px 0 4px; font-size:40px; }
+  .tag { margin:0 0 4px; font-size:19px; color:var(--green); font-weight:600; }
+  .ur { font-family:"Noto Nastaliq Urdu","Jameel Noori Nastaleeq",serif; font-size:20px; direction:rtl; margin:6px 0 18px; }
+  .play { display:inline-flex; align-items:center; gap:10px; background:#000; color:#fff; text-decoration:none; border-radius:12px; padding:12px 22px; font-size:18px; font-weight:600; }
+  .play small { display:block; font-size:11px; font-weight:400; opacity:.85; text-transform:uppercase; letter-spacing:.5px; }
+  .note { font-size:14px; color:#6D4C41; margin-top:12px; }
+  section { max-width:960px; margin:0 auto; padding:16px 20px 8px; }
+  .features { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:14px; }
+  .f { background:#fff; border-radius:18px; padding:16px; border:1px solid #F3E5AB; }
+  .f b { display:block; font-size:17px; margin-bottom:4px; }
+  .shots { display:flex; gap:14px; overflow-x:auto; padding:8px 0 16px; scroll-snap-type:x mandatory; }
+  .shots img { width:200px; flex:0 0 auto; border-radius:18px; border:6px solid #3E2723; scroll-snap-align:start; }
+  footer { text-align:center; font-size:13px; color:#6D4C41; padding:24px 20px 36px; }
+  footer a { color:var(--green); }
+</style>
+</head>
+<body>
+<header>
+  <div class="salam" lang="ar">السَّلَامُ عَلَيْكُمْ</div>
+  <img src="icon.png" alt="Noor Bee app icon" width="128" height="128">
+  <h1>Noor Bee 🐝</h1>
+  <p class="tag">Qaida, Quran, duas and English for kids</p>
+  <p class="ur" lang="ur">بچوں کے لیے قاعدہ، قرآن، دعائیں اور انگریزی</p>
+  <a class="play" id="play" href="https://play.google.com/store/apps/details?id=com.aistudio.noorbee.newwhiteboard">
+    <span>▶</span><span><small>Get it on</small>Google Play</span>
+  </a>
+  <p class="note">Free · For Android phones and tablets</p>
+</header>
+
+<section class="features">
+  <div class="f"><b>📖 Noorani Qaida</b>11 stages, from letters to tajweed and short surahs, in Urdu.</div>
+  <div class="f"><b>🕌 Quran</b>Every surah with translation and recitation.</div>
+  <div class="f"><b>🤲 Daily Duas</b>Six Kalimas and daily duas with Urdu and English meanings, in 5 levels.</div>
+  <div class="f"><b>🔤 English</b>8 levels, from first sounds to speaking.</div>
+  <div class="f"><b>🟩 Arabic words</b>Picture cards for everyday Arabic words.</div>
+  <div class="f"><b>👪 For parents</b>See progress, manage profiles and record your own voice for duas.</div>
+</section>
+
+<section>
+  <div class="shots">
+    <img src="shot1.jpg" alt="Noor Bee home screen" loading="lazy">
+    <img src="shot2.jpg" alt="Noorani Qaida letters" loading="lazy">
+    <img src="shot3.jpg" alt="Daily Duas" loading="lazy">
+    <img src="shot4.jpg" alt="Quran" loading="lazy">
+  </div>
+</section>
+
+<footer>
+  Made by Hamid Iqbal Khan · <a href="https://hamidiqbal.com">hamidiqbal.com</a>
+</footer>
+
+<script>
+  // On an Android phone, open Noor Bee in the Play Store straight away.
+  (function () {
+    var ua = navigator.userAgent || "";
+    if (/Android/i.test(ua) && location.hash !== "#stay") {
+      setTimeout(function () { location.href = document.getElementById("play").href; }, 600);
+    }
+  })();
+</script>
+</body>
+</html>
