@@ -43,23 +43,58 @@ import java.io.FileOutputStream
 import com.hamidiqbal.noorbee.data.ChildProfile
 import com.hamidiqbal.noorbee.ui.theme.*
 
+/**
+ * Saves a picked photo for a profile: turned the right way up (phone cameras store portrait photos
+ * sideways with an "orientation" tag) and shrunk to at most 512 px, so it loads quickly.
+ */
 fun saveUriToInternalStorage(context: Context, uri: Uri, fileName: String): String? {
     return try {
         val destDir = File(context.filesDir, "profile_pics")
-        if (!destDir.exists()) {
-            destDir.mkdirs()
-        }
+        if (!destDir.exists()) destDir.mkdirs()
+        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return null
         val file = File(destDir, fileName)
-        context.contentResolver.openInputStream(uri)?.use { inputStream ->
-            FileOutputStream(file).use { outputStream ->
-                inputStream.copyTo(outputStream)
-            }
+        val bitmap = uprightPhoto(bytes, maxSide = 512)
+        if (bitmap != null) {
+            FileOutputStream(file).use { bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, it) }
+        } else {
+            file.writeBytes(bytes)
         }
+        // remove this profile's older photos
+        val prefix = fileName.substringBeforeLast('_')
+        destDir.listFiles()?.filter { it.name != file.name && it.name.startsWith(prefix + "_") }?.forEach { it.delete() }
         file.absolutePath
     } catch (e: Exception) {
         e.printStackTrace()
         null
     }
+}
+
+/** Decodes a photo, applies its EXIF orientation and scales it down. */
+fun uprightPhoto(bytes: ByteArray, maxSide: Int): android.graphics.Bitmap? {
+    val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    var sample = 1
+    while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxSide) sample *= 2
+    val raw = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size,
+        android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
+    val orientation = try {
+        android.media.ExifInterface(java.io.ByteArrayInputStream(bytes))
+            .getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, android.media.ExifInterface.ORIENTATION_NORMAL)
+    } catch (_: Exception) { android.media.ExifInterface.ORIENTATION_NORMAL }
+    val m = android.graphics.Matrix()
+    when (orientation) {
+        android.media.ExifInterface.ORIENTATION_ROTATE_90 -> m.postRotate(90f)
+        android.media.ExifInterface.ORIENTATION_ROTATE_180 -> m.postRotate(180f)
+        android.media.ExifInterface.ORIENTATION_ROTATE_270 -> m.postRotate(270f)
+        android.media.ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> m.postScale(-1f, 1f)
+        android.media.ExifInterface.ORIENTATION_FLIP_VERTICAL -> m.postScale(1f, -1f)
+        android.media.ExifInterface.ORIENTATION_TRANSPOSE -> { m.postRotate(90f); m.postScale(-1f, 1f) }
+        android.media.ExifInterface.ORIENTATION_TRANSVERSE -> { m.postRotate(270f); m.postScale(-1f, 1f) }
+    }
+    val scale = maxSide.toFloat() / maxOf(raw.width, raw.height)
+    if (scale < 1f) m.postScale(scale, scale)
+    return if (m.isIdentity) raw else android.graphics.Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, m, true)
 }
 
 @Composable
@@ -817,8 +852,8 @@ fun HomeDashboardScreen(
                     contract = ActivityResultContracts.GetContent()
                 ) { uri: Uri? ->
                     uri?.let {
-                        val profileIdToken = if (showAddSiblingPanel) "sibling_${System.currentTimeMillis()}" else "active_${profile.id}"
-                        val persistentPath = saveUriToInternalStorage(context, it, "avatar_$profileIdToken.jpg")
+                        val profileIdToken = if (showAddSiblingPanel) "sibling${System.currentTimeMillis()}" else "active${profile.id}"
+                        val persistentPath = saveUriToInternalStorage(context, it, "avatar_${profileIdToken}_${System.currentTimeMillis()}.jpg")
                         persistentPath?.let { path ->
                             if (showAddSiblingPanel) {
                                 newSiblingAvatar = path
@@ -1175,6 +1210,7 @@ fun HomeDashboardScreen(
                                         if (newSiblingName.isNotBlank()) {
                                             onCreateProfile(newSiblingName, newSiblingGender, newSiblingAge, newSiblingLevel, newSiblingAvatar)
                                             showAddSiblingPanel = false
+                                            showProfileManager = false
                                             newSiblingName = ""
                                         }
                                     },
@@ -1196,6 +1232,7 @@ fun HomeDashboardScreen(
                                         if (editName.isNotBlank()) {
                                             onUpdateProfile(profile.copy(name = editName, gender = editGender, age = editAge, level = editLevel, avatar = editAvatar))
                                             isEditingActive = false
+                                            showProfileManager = false
                                         }
                                     },
                                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFB300)),
@@ -1212,6 +1249,7 @@ fun HomeDashboardScreen(
                                         editLevel = profile.level
                                         editAvatar = profile.avatar
                                         isEditingActive = false
+                                        showProfileManager = false
                                     },
                                     modifier = Modifier.weight(1f)
                                 ) {
@@ -1421,15 +1459,11 @@ private fun rememberProfilePhoto(path: String): androidx.compose.ui.graphics.Ima
     val photo by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, path) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             runCatching {
-                fun open() = if (path.startsWith("content://"))
+                val bytes = (if (path.startsWith("content://"))
                     context.contentResolver.openInputStream(android.net.Uri.parse(path))
-                else java.io.FileInputStream(path)
-                val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                open()?.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
-                var sample = 1
-                while (bounds.outWidth / (sample * 2) >= 256 && bounds.outHeight / (sample * 2) >= 256) sample *= 2
-                val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
-                open()?.use { android.graphics.BitmapFactory.decodeStream(it, null, opts) }?.asImageBitmap()
+                else java.io.FileInputStream(path))?.use { it.readBytes() }
+                // turned the right way up (older photos were saved as the camera stored them)
+                bytes?.let { uprightPhoto(it, maxSide = 256) }?.asImageBitmap()
             }.getOrNull()
         }
     }
