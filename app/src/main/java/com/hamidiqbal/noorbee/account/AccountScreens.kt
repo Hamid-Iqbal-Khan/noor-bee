@@ -597,7 +597,7 @@ private fun InfoCard(text: String) {
 @Composable
 private fun PrivacyNote(centered: Boolean = false) {
     Text(
-        "Noor Bee keeps only your name, email, mobile number and photo, to know who you are. Your child's learning stays on this phone and in your own Google Drive. You can delete your account here at any time.",
+        "Noor Bee keeps only your login details, to help you recover your account.",
         fontSize = 11.sp, color = Color.Gray, textAlign = if (centered) TextAlign.Center else TextAlign.Start, lineHeight = 15.sp,
     )
 }
